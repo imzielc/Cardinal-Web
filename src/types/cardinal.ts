@@ -1,0 +1,255 @@
+export type AuthorityName = 'USER' | 'WHITELIST' | 'ADMIN' | 'LEADER' | 'HOST';
+
+export const AUTHORITY_LEVEL: Record<AuthorityName, number> = {
+  USER: 0,
+  WHITELIST: 1,
+  ADMIN: 2,
+  LEADER: 3,
+  HOST: 10,
+};
+
+export type TierGrade = 'S' | 'A' | 'B' | 'C' | 'D' | 'U';
+
+export type PlayerArchetype =
+  | 'All-Rounder'
+  | 'Brawler'
+  | 'Demolitionist'
+  | 'Clutch'
+  | 'Playmaker'
+  | string;
+
+export interface HealthResponse {
+  status?: string;
+  ok?: boolean;
+  version?: string;
+  uptime?: number;
+  [key: string]: unknown;
+}
+
+export interface WhoAmI {
+  authenticated: boolean;
+  discord_id?: string;
+  username?: string;
+  display_name?: string;
+  avatar?: string;
+  account_id?: string;
+  authority?: number;
+  role?: string;
+  is_admin?: boolean;
+  is_master?: boolean;
+  raw?: Record<string, unknown>;
+}
+
+export interface LinkRequestResponse {
+  code: string;
+  command: string;
+  expires_in?: number;
+  expires_at?: string;
+  raw?: Record<string, unknown>;
+}
+
+export interface SeasonSummary {
+  id: string;
+  name: string;
+  status: string;
+  format?: string;
+  registration_open?: boolean;
+  team_size?: number;
+  max_teams?: number;
+  team_count?: number;
+  started_at?: string;
+  ended_at?: string;
+  description?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface TeamMember {
+  discord_id?: string;
+  account_id?: string;
+  name: string;
+  role: 'captain' | 'main' | 'bench' | 'invited' | string;
+  status?: string;
+  uuid_flagged?: boolean;
+}
+
+export interface TeamSummary {
+  id: string;
+  name: string;
+  tag?: string;
+  season_id?: string;
+  captain_id?: string;
+  captain_name?: string;
+  status?: string;
+  seed?: number;
+  mains: TeamMember[];
+  bench: TeamMember[];
+  pending: TeamMember[];
+  wins?: number;
+  losses?: number;
+  points?: number;
+  raw: Record<string, unknown>;
+}
+
+export interface TeamRecord {
+  team_id: string;
+  wins: number;
+  losses: number;
+  draws?: number;
+  points?: number;
+  matches: MatchEntry[];
+  raw: Record<string, unknown>;
+}
+
+export interface RoundEntry {
+  id: string;
+  name: string;
+  number?: number;
+  stage?: string;
+  status?: string;
+  match_count?: number;
+  matches?: MatchEntry[];
+  raw: Record<string, unknown>;
+}
+
+export interface MatchEntry {
+  key: string;
+  round?: string;
+  stage?: string;
+  group?: string;
+  team_a: string;
+  team_b: string;
+  team_a_id?: string;
+  team_b_id?: string;
+  score_a?: number | null;
+  score_b?: number | null;
+  winner?: string | null;
+  winner_idx?: number | null;
+  status: string;
+  scheduled_at?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface GroupStandingRow {
+  rank: number;
+  team_id?: string;
+  team_name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  draws?: number;
+  diff?: number;
+  points: number;
+  qualified?: boolean;
+}
+
+export interface GroupTable {
+  name: string;
+  rows: GroupStandingRow[];
+}
+
+export interface PlacementEntry {
+  place: number;
+  label?: string;
+  team_id?: string;
+  team_name: string;
+  members?: string[];
+  record?: string;
+  prize?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface TournamentPlayerStat {
+  player_id: string;
+  account_id?: string;
+  name: string;
+  team?: string;
+  kills: number;
+  deaths: number;
+  kd: number;
+  objectives: number;
+  multi_kills: number;
+  matches: number;
+  score: number;
+  raw: Record<string, unknown>;
+}
+
+export interface WaitlistEntry {
+  discord_id: string;
+  account_id?: string;
+  name: string;
+  joined_at?: string;
+  note?: string;
+  tier?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface TierPlayer {
+  rank?: number;
+  account_id: string;
+  name: string;
+  tier: TierGrade;
+  rating: number;
+  peak_rating?: number;
+  games: number;
+  wins?: number;
+  losses?: number;
+  win_rate?: number;
+  archetype?: PlayerArchetype;
+  streak?: number;
+  calibration_games?: number;
+  calibrated?: boolean;
+  decay_days?: number;
+  in_hysteresis?: boolean;
+  last_played?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface TierSeasonData {
+  season_id?: string;
+  season_name?: string;
+  starts_at?: string;
+  ends_at?: string;
+  total_players?: number;
+  players: TierPlayer[];
+  raw: Record<string, unknown>;
+}
+
+export interface HallOfFameEntry {
+  season_id: string;
+  season_name: string;
+  champion_team: string;
+  champion_members: string[];
+  runner_up?: string;
+  third_place?: string;
+  mvp?: string;
+  date?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface AdminLinkRecord {
+  discord_id: string;
+  discord_name?: string;
+  account_id: string;
+  in_game_name?: string;
+  uuid?: string;
+  uuid_changes?: number;
+  uuid_flagged?: boolean;
+  linked_at?: string;
+  authority?: number;
+  raw: Record<string, unknown>;
+}
+
+export interface MyTeamPayload {
+  team: TeamSummary | null;
+  invites: TeamSummary[];
+  season_id?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface MyWaitlistPayload {
+  on_waitlist: boolean;
+  season_id?: string;
+  entry?: WaitlistEntry | null;
+  entries?: Array<{ season_id: string; joined_at?: string; note?: string }>;
+  raw: Record<string, unknown>;
+}

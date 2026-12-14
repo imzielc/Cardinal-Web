@@ -1,0 +1,6 @@
+{
+  "name": "Cardinal",
+  "description": "Competitive tournament portal, public tier leaderboards, team management, and administration for Cardinal Ballistica servers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
