@@ -11,7 +11,7 @@ import { TournamentsView } from './views/TournamentsView';
 function CardinalShell() {
   const [section, setSection] = useState<NavSection>('tournaments');
   const [selectedSeasonFromArchive, setSelectedSeasonFromArchive] = useState<string | undefined>(undefined);
-  const { user, openAuthModal } = useCardinal();
+  const { user, openAuthModal, healthError, checkConnection, checkingHealth } = useCardinal();
 
   const handleOpenSeason = (seasonId: string) => {
     setSelectedSeasonFromArchive(seasonId);
@@ -22,7 +22,24 @@ function CardinalShell() {
     <div className="min-h-screen flex flex-col bg-[#050914] cardinal-backdrop text-[#E8F0FB]">
       <TopBar active={section} onNavigate={setSection} />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+        {healthError && (
+          <div className="cardinal-surface rounded-xl border border-red-400/25 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-red-200">Unable to reach Cardinal API</p>
+              <p className="mt-0.5 text-xs text-silver-300 break-words">{healthError}</p>
+            </div>
+            <button
+              type="button"
+              disabled={checkingHealth}
+              onClick={() => void checkConnection().catch(() => undefined)}
+              className="btn-cardinal-primary px-4 py-2 text-xs font-medium text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {checkingHealth ? 'Checking...' : 'Retry Connection'}
+            </button>
+          </div>
+        )}
+
         {section === 'tournaments' && (
           <TournamentsView initialSeasonId={selectedSeasonFromArchive} />
         )}

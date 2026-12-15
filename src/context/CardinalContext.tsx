@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CardinalApiError, CardinalClient } from '../api/cardinal';
+import { CardinalApiError, CardinalClient, isNetworkError } from '../api/cardinal';
 import type { HealthResponse, WhoAmI } from '../types/cardinal';
 
 export const CARDINAL_API_URL = 'https://api.thecardinal.dpdns.org';
@@ -75,7 +75,9 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to reach Cardinal API.';
       setHealth(null);
-      setHealthError(msg);
+      if (isNetworkError(err)) {
+        setHealthError(msg);
+      }
       throw err;
     } finally {
       setCheckingHealth(false);
@@ -87,11 +89,10 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const me = await client.whoami();
-      setUser(me.authenticated ? me : null);
+      setUser(me.logged_in ? me : null);
     } catch (err) {
-      if (err instanceof CardinalApiError && (err.status === 401 || err.status === 403)) {
-        setUser(null);
-      } else {
+      setUser(null);
+      if (!(err instanceof CardinalApiError && (err.status === 401 || err.status === 403))) {
         setAuthError(err instanceof Error ? err.message : 'Session check failed.');
       }
     } finally {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
+import { isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { TrophyCrest } from '../components/CardinalEmblem';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
@@ -23,7 +24,11 @@ export function HallOfFameView({
     try {
       setEntries(await client.getHallOfFame());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load Hall of Fame.');
+      if (isNotFoundError(err)) {
+        setEntries([]);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load Hall of Fame.');
+      }
     } finally {
       setLoading(false);
     }

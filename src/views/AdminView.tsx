@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
+import { pickDefaultSeasonId } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type { AdminLinkRecord, MatchEntry, SeasonSummary } from '../types/cardinal';
@@ -9,6 +10,7 @@ export function AdminView() {
   const { client, user, openAuthModal } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
+  const [activeSeasonId, setActiveSeasonId] = useState('');
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
   const [matches, setMatches] = useState<MatchEntry[]>([]);
 
@@ -30,22 +32,35 @@ export function AdminView() {
   const [uuidBusy, setUuidBusy] = useState(false);
   const [uuidFeedback, setUuidFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  const isAdmin = Boolean(user && (user.is_admin || user.is_master || (user.authority ?? 0) >= 2));
+  const isAdmin = Boolean(user?.logged_in && user?.is_admin);
 
   const loadAdminData = useCallback(async () => {
     if (!client.isConfigured || !isAdmin) return;
     setLinksLoading(true);
     setLinksError(null);
     try {
-      const [linksRes, seasonsRes] = await Promise.all([
+      const [linksRes, seasonsRes] = await Promise.allSettled([
         client.getAdminLinks(),
-        client.getSeasons().catch(() => []),
+        client.getSeasonsData(),
       ]);
-      setLinks(linksRes);
-      setSeasons(seasonsRes);
-      setSelectedSeasonId((prev) => prev || seasonsRes[0]?.id || '');
-    } catch (err) {
-      setLinksError(err instanceof Error ? err.message : 'Failed to load admin links.');
+
+      if (linksRes.status === 'fulfilled') {
+        setLinks(linksRes.value);
+      } else {
+        setLinksError(
+          linksRes.reason instanceof Error ? linksRes.reason.message : 'Failed to load admin links.'
+        );
+      }
+
+      if (seasonsRes.status === 'fulfilled') {
+        setSeasons(seasonsRes.value.seasons);
+        setActiveSeasonId(seasonsRes.value.active_season);
+        setSelectedSeasonId((prev) =>
+          prev && seasonsRes.value.seasons.some((s) => s.id === prev)
+            ? prev
+            : pickDefaultSeasonId(seasonsRes.value)
+        );
+      }
     } finally {
       setLinksLoading(false);
     }
@@ -221,6 +236,11 @@ export function AdminView() {
               {seasons.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
+                  {activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
+                    ? ' (Active)'
+                    : s.status
+                      ? ` (${s.status})`
+                      : ''}
                 </option>
               ))}
             </select>

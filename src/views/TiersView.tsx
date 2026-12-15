@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, RefreshCw, Search, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { TrophyCrest } from '../components/CardinalEmblem';
 import {
@@ -44,6 +45,7 @@ export function TiersView() {
   const [lookupResult, setLookupResult] = useState<TierPlayer | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupNotFoundId, setLookupNotFoundId] = useState<string | null>(null);
 
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -55,7 +57,11 @@ export function TiersView() {
       const data = await client.getTiers(limit);
       setSeasonData(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load public tier leaderboard.');
+      if (isNotFoundError(err)) {
+        setSeasonData({ players: [], raw: {} });
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load public tier leaderboard.');
+      }
     } finally {
       setLoading(false);
     }
@@ -71,12 +77,17 @@ export function TiersView() {
     setLookupInput(cleaned);
     setLookupLoading(true);
     setLookupError(null);
+    setLookupNotFoundId(null);
     try {
       const player = await client.getTierPlayer(cleaned);
       setLookupResult(player);
     } catch (err) {
       setLookupResult(null);
-      setLookupError(err instanceof Error ? err.message : `No tier profile found for ${cleaned}.`);
+      if (isNotFoundError(err)) {
+        setLookupNotFoundId(cleaned);
+      } else {
+        setLookupError(err instanceof Error ? err.message : `Unable to look up ${cleaned}.`);
+      }
     } finally {
       setLookupLoading(false);
     }
@@ -212,7 +223,7 @@ export function TiersView() {
 
       <>
           {/* Direct Lookup Result Panel */}
-          {(lookupResult || lookupError) && (
+          {(lookupResult || lookupError || lookupNotFoundId) && (
             <motion.div
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -220,8 +231,17 @@ export function TiersView() {
               className="cardinal-stage specular-edge rounded-xl p-6"
             >
               <div className="flex items-start justify-between gap-4">
-                {lookupError ? (
-                  <p className="text-sm text-red-200">{lookupError}</p>
+                {lookupNotFoundId ? (
+                  <div>
+                    <p className="text-sm font-medium text-silver-100">
+                      No tier record for <span className="font-mono text-cobalt-400">{lookupNotFoundId}</span>
+                    </p>
+                    <p className="mt-1 text-xs text-silver-400">
+                      This account has not played ranked tier matches in the current cycle.
+                    </p>
+                  </div>
+                ) : lookupError ? (
+                  <p className="text-sm text-silver-300">{lookupError}</p>
                 ) : lookupResult ? (
                   <div className="w-full space-y-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-4">
@@ -331,6 +351,7 @@ export function TiersView() {
                   onClick={() => {
                     setLookupResult(null);
                     setLookupError(null);
+                    setLookupNotFoundId(null);
                   }}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-silver-400 hover:bg-navy-800 hover:text-white shrink-0 cursor-pointer"
                 >

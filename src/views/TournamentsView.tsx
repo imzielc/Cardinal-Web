@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronRight, LayoutGrid, List, RefreshCw, Search, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { isNetworkError, isNotFoundError, pickDefaultSeasonId } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { CardinalCompassArtwork, TrophyCrest } from '../components/CardinalEmblem';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
@@ -37,7 +38,12 @@ export function TournamentsView({
   const { client } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
-  const [selectedSeasonId, setSelectedSeasonId] = useState<string>(initialSeasonId ?? '');
+  const [activeSeasonId, setActiveSeasonId] = useState<string>('');
+  const [selectedSeasonId, setSelectedSeasonId] = useState<string>(
+    initialSeasonId && initialSeasonId !== 'seasons' && initialSeasonId !== 'active'
+      ? initialSeasonId
+      : ''
+  );
   const [seasonDetail, setSeasonDetail] = useState<SeasonSummary | null>(null);
   const [seasonsLoading, setSeasonsLoading] = useState(false);
   const [seasonsError, setSeasonsError] = useState<string | null>(null);
@@ -70,7 +76,7 @@ export function TournamentsView({
   const [teamDetailError, setTeamDetailError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialSeasonId) {
+    if (initialSeasonId && initialSeasonId !== 'seasons' && initialSeasonId !== 'active') {
       setSelectedSeasonId(initialSeasonId);
     }
   }, [initialSeasonId]);
@@ -80,14 +86,25 @@ export function TournamentsView({
     setSeasonsLoading(true);
     setSeasonsError(null);
     try {
-      const list = await client.getSeasons();
-      setSeasons(list);
+      const data = await client.getSeasonsData();
+      setSeasons(data.seasons);
+      setActiveSeasonId(data.active_season);
       setSelectedSeasonId((prev) => {
-        if (prev && list.some((s) => s.id === prev)) return prev;
-        return list[0]?.id ?? '';
+        if (prev && prev !== 'seasons' && prev !== 'active' && data.seasons.some((s) => s.id === prev)) {
+          return prev;
+        }
+        return pickDefaultSeasonId(data);
       });
     } catch (err) {
-      setSeasonsError(err instanceof Error ? err.message : 'Failed to load seasons.');
+      if (isNotFoundError(err)) {
+        setSeasons([]);
+        setActiveSeasonId('');
+        setSelectedSeasonId('');
+      } else if (isNetworkError(err)) {
+        setSeasonsError(err instanceof Error ? err.message : 'Unable to reach Cardinal API.');
+      } else {
+        setSeasonsError(err instanceof Error ? err.message : 'Failed to load seasons.');
+      }
     } finally {
       setSeasonsLoading(false);
     }
@@ -98,7 +115,12 @@ export function TournamentsView({
   }, [loadSeasons]);
 
   useEffect(() => {
-    if (!client.isConfigured || !selectedSeasonId) {
+    if (
+      !client.isConfigured ||
+      !selectedSeasonId ||
+      selectedSeasonId === 'seasons' ||
+      selectedSeasonId === 'active'
+    ) {
       setSeasonDetail(null);
       return;
     }
@@ -120,30 +142,104 @@ export function TournamentsView({
   }, [client, selectedSeasonId, seasons]);
 
   const loadTabData = useCallback(async () => {
-    if (!client.isConfigured || !selectedSeasonId) return;
+    if (
+      !client.isConfigured ||
+      !selectedSeasonId ||
+      selectedSeasonId === 'seasons' ||
+      selectedSeasonId === 'active'
+    ) {
+      return;
+    }
     setTabLoading(true);
     setTabError(null);
     try {
       if (activeTab === 'matches') {
-        const [r, m] = await Promise.all([
-          client.getSeasonRounds(selectedSeasonId).catch(() => []),
+        const [roundsResult, matchesResult] = await Promise.allSettled([
+          client.getSeasonRounds(selectedSeasonId),
           client.getSeasonMatches(selectedSeasonId),
         ]);
-        setRounds(r);
-        setMatches(m);
+
+        const roundsFailedNon404 =
+          roundsResult.status === 'rejected' && !isNotFoundError(roundsResult.reason);
+        const matchesFailedNon404 =
+          matchesResult.status === 'rejected' && !isNotFoundError(matchesResult.reason);
+
+        const nextRounds = roundsResult.status === 'fulfilled' ? roundsResult.value : [];
+        let nextMatches = matchesResult.status === 'fulfilled' ? matchesResult.value : [];
+        if (nextMatches.length === 0 && nextRounds.length > 0) {
+          nextMatches = nextRounds.flatMap((r) => r.matches ?? []);
+        }
+
+        setRounds(nextRounds);
+        setMatches(nextMatches);
+
+        if (roundsFailedNon404 && matchesFailedNon404) {
+          const reason = matchesResult.reason;
+          setTabError(
+            reason instanceof Error ? reason.message : 'Unable to load season matches.'
+          );
+        }
       } else if (activeTab === 'group-stage') {
-        setGroups(await client.getGroupStage(selectedSeasonId));
+        const [res] = await Promise.allSettled([client.getGroupStage(selectedSeasonId)]);
+        if (res.status === 'fulfilled') {
+          setGroups(res.value);
+        } else if (isNotFoundError(res.reason)) {
+          setGroups([]);
+        } else {
+          setGroups([]);
+          setTabError(
+            res.reason instanceof Error ? res.reason.message : 'Unable to load group stage.'
+          );
+        }
       } else if (activeTab === 'teams') {
-        setTeams(await client.getSeasonTeams(selectedSeasonId));
+        const [res] = await Promise.allSettled([client.getSeasonTeams(selectedSeasonId)]);
+        if (res.status === 'fulfilled') {
+          setTeams(res.value);
+        } else if (isNotFoundError(res.reason)) {
+          setTeams([]);
+        } else {
+          setTeams([]);
+          setTabError(
+            res.reason instanceof Error ? res.reason.message : 'Unable to load teams.'
+          );
+        }
       } else if (activeTab === 'placements') {
-        setPlacements(await client.getPlacements(selectedSeasonId));
+        const [res] = await Promise.allSettled([client.getPlacements(selectedSeasonId)]);
+        if (res.status === 'fulfilled') {
+          setPlacements(res.value);
+        } else if (isNotFoundError(res.reason)) {
+          setPlacements([]);
+        } else {
+          setPlacements([]);
+          setTabError(
+            res.reason instanceof Error ? res.reason.message : 'Unable to load placements.'
+          );
+        }
       } else if (activeTab === 'stats') {
-        setStats(await client.getSeasonStats(selectedSeasonId));
+        const [res] = await Promise.allSettled([client.getSeasonStats(selectedSeasonId)]);
+        if (res.status === 'fulfilled') {
+          setStats(res.value);
+        } else if (isNotFoundError(res.reason)) {
+          setStats([]);
+        } else {
+          setStats([]);
+          setTabError(
+            res.reason instanceof Error ? res.reason.message : 'Unable to load player stats.'
+          );
+        }
       } else if (activeTab === 'waitlist') {
-        setWaitlist(await client.getSeasonWaitlist(selectedSeasonId));
+        const [res] = await Promise.allSettled([client.getSeasonWaitlist(selectedSeasonId)]);
+        if (res.status === 'fulfilled') {
+          setWaitlist(res.value);
+        } else if (isNotFoundError(res.reason)) {
+          setWaitlist([]);
+        } else {
+          setWaitlist([]);
+          setTabError(
+            res.reason instanceof Error ? res.reason.message : 'Unable to load waitlist.'
+          );
+        }
       }
-    } catch (err) {
-      setTabError(err instanceof Error ? err.message : 'Failed to load season data.');
     } finally {
       setTabLoading(false);
     }
@@ -153,8 +249,17 @@ export function TournamentsView({
     setSearchQuery('');
     setRoundFilter('all');
     setSelectedTeamId(null);
-    if (selectedSeasonId) {
+    if (selectedSeasonId && selectedSeasonId !== 'seasons' && selectedSeasonId !== 'active') {
       void loadTabData();
+    } else {
+      setTabError(null);
+      setRounds([]);
+      setMatches([]);
+      setGroups([]);
+      setTeams([]);
+      setPlacements([]);
+      setStats([]);
+      setWaitlist([]);
     }
   }, [selectedSeasonId, activeTab, loadTabData]);
 
@@ -164,14 +269,22 @@ export function TournamentsView({
     setTeamDetailLoading(true);
     setTeamDetailError(null);
     try {
-      const [detail, record] = await Promise.all([
+      const [detailRes, recordRes] = await Promise.allSettled([
         client.getTeamDetail(selectedSeasonId, teamId),
-        client.getTeamRecord(selectedSeasonId, teamId).catch(() => null),
+        client.getTeamRecord(selectedSeasonId, teamId),
       ]);
-      setTeamDetail(detail);
-      setTeamRecord(record);
-    } catch (err) {
-      setTeamDetailError(err instanceof Error ? err.message : 'Failed to load team details.');
+      if (detailRes.status === 'fulfilled') {
+        setTeamDetail(detailRes.value);
+      } else if (isNotFoundError(detailRes.reason)) {
+        setTeamDetail(null);
+      } else {
+        setTeamDetailError(
+          detailRes.reason instanceof Error
+            ? detailRes.reason.message
+            : 'Failed to load team details.'
+        );
+      }
+      setTeamRecord(recordRes.status === 'fulfilled' ? recordRes.value : null);
     } finally {
       setTeamDetailLoading(false);
     }
@@ -310,11 +423,16 @@ export function TournamentsView({
               className="h-10 min-w-[220px] rounded-lg border border-silver-300/20 bg-navy-950/90 px-3.5 text-sm text-silver-100 focus:border-cobalt-400"
             >
               {seasons.length === 0 ? (
-                <option value="">No seasons found</option>
+                <option value="">No tournaments yet</option>
               ) : (
                 seasons.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.status})
+                    {s.name}
+                    {activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
+                      ? ' (Active)'
+                      : s.status
+                        ? ` (${s.status})`
+                        : ''}
                   </option>
                 ))
               )}
@@ -377,8 +495,8 @@ export function TournamentsView({
         <TableSkeleton rows={5} cols={4} />
       ) : seasons.length === 0 ? (
         <EmptyState
-          title="No tournament seasons yet"
-          description="This Cardinal server has not created any tournament seasons in seasons.json."
+          title="No tournaments yet"
+          description="This Cardinal server has not created any tournament seasons yet."
         />
       ) : (
         <>
@@ -635,8 +753,8 @@ export function TournamentsView({
               {activeTab === 'group-stage' && (
                 groups.length === 0 ? (
                   <EmptyState
-                    title="No group stage standings"
-                    description="Group stage tables are not active or have not been seeded for this season."
+                    title="No group stage for this season"
+                    description="This season does not use a group stage or standings have not been seeded."
                   />
                 ) : (
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

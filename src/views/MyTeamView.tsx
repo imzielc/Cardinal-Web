@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Link2, RefreshCw, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
+import { pickDefaultSeasonId } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
@@ -14,6 +15,7 @@ export function MyTeamView() {
   const { client, user, openAuthModal } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
+  const [activeSeasonIdFromApi, setActiveSeasonIdFromApi] = useState('');
   const [seasonId, setSeasonId] = useState('');
   const [myTeam, setMyTeam] = useState<MyTeamPayload | null>(null);
   const [myWaitlist, setMyWaitlist] = useState<MyWaitlistPayload | null>(null);
@@ -38,46 +40,56 @@ export function MyTeamView() {
   const [linkCode, setLinkCode] = useState<LinkRequestResponse | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
+  const isLoggedIn = Boolean(user?.logged_in);
+
   const loadData = useCallback(async (targetSeason?: string) => {
-    if (!client.isConfigured || !user) return;
+    if (!client.isConfigured || !isLoggedIn) return;
     setLoading(true);
     setError(null);
     try {
-      const seasonList = await client.getSeasons().catch(() => []);
-      setSeasons(seasonList);
-      const effectiveSeason = targetSeason || seasonId || seasonList[0]?.id || '';
+      const seasonsPayload = await client.getSeasonsData().catch(() => ({
+        active_season: '',
+        seasons: [],
+      }));
+      setSeasons(seasonsPayload.seasons);
+      setActiveSeasonIdFromApi(seasonsPayload.active_season);
+      const effectiveSeason =
+        targetSeason ||
+        (seasonId && seasonId !== 'seasons' && seasonId !== 'active' ? seasonId : '') ||
+        pickDefaultSeasonId(seasonsPayload);
       if (effectiveSeason && effectiveSeason !== seasonId) {
         setSeasonId(effectiveSeason);
       }
 
-      const [teamData, waitlistData] = await Promise.all([
-        client.getMyTeam(effectiveSeason || undefined).catch(() => ({
-          team: null,
-          invites: [],
-          raw: {},
-        })),
-        client.getMyWaitlist(effectiveSeason || undefined).catch(() => ({
-          on_waitlist: false,
-          raw: {},
-        })),
+      const [teamRes, waitlistRes] = await Promise.allSettled([
+        client.getMyTeam(effectiveSeason || undefined),
+        client.getMyWaitlist(effectiveSeason || undefined),
       ]);
-      setMyTeam(teamData);
-      setMyWaitlist(waitlistData);
+      setMyTeam(
+        teamRes.status === 'fulfilled'
+          ? teamRes.value
+          : { team: null, invites: [], raw: {} }
+      );
+      setMyWaitlist(
+        waitlistRes.status === 'fulfilled'
+          ? waitlistRes.value
+          : { on_waitlist: false, raw: {} }
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load team details.');
     } finally {
       setLoading(false);
     }
-  }, [client, user, seasonId]);
+  }, [client, isLoggedIn, seasonId]);
 
   useEffect(() => {
-    if (user) {
+    if (isLoggedIn) {
       void loadData();
     } else {
       setMyTeam(null);
       setMyWaitlist(null);
     }
-  }, [user, loadData]);
+  }, [isLoggedIn, loadData]);
 
   const activeSeasonId = myTeam?.team?.season_id || myTeam?.season_id || seasonId;
 
@@ -227,7 +239,7 @@ export function MyTeamView() {
     }
   };
 
-  if (!user) {
+  if (!isLoggedIn || !user) {
     return (
       <motion.section
         initial={{ opacity: 0, y: 6 }}
@@ -312,6 +324,11 @@ export function MyTeamView() {
               {seasons.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
+                  {activeSeasonIdFromApi && activeSeasonIdFromApi !== '0' && s.id === activeSeasonIdFromApi
+                    ? ' (Active)'
+                    : s.status
+                      ? ` (${s.status})`
+                      : ''}
                 </option>
               ))}
             </select>

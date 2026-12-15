@@ -27,15 +27,20 @@ export interface HealthResponse {
 }
 
 export interface WhoAmI {
+  logged_in: boolean;
   authenticated: boolean;
-  discord_id?: string;
+  kind?: string;
+  linked?: boolean;
+  discord_id?: string | null;
+  discord_name?: string | null;
   username?: string;
   display_name?: string;
   avatar?: string;
-  account_id?: string;
+  account_id?: string | null;
+  expires_at?: number;
   authority?: number;
   role?: string;
-  is_admin?: boolean;
+  is_admin: boolean;
   is_master?: boolean;
   raw?: Record<string, unknown>;
 }
@@ -52,6 +57,7 @@ export interface SeasonSummary {
   id: string;
   name: string;
   status: string;
+  is_active?: boolean;
   format?: string;
   registration_open?: boolean;
   team_size?: number;
@@ -61,6 +67,11 @@ export interface SeasonSummary {
   ended_at?: string;
   description?: string;
   raw: Record<string, unknown>;
+}
+
+export interface SeasonsPayload {
+  active_season: string;
+  seasons: SeasonSummary[];
 }
 
 export interface TeamMember {
