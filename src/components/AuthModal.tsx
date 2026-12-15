@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Link2, LogOut, RefreshCw, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
 import type { LinkRequestResponse } from '../types/cardinal';
 import { DiscordAvatar } from './CardinalEmblem';
@@ -35,9 +36,8 @@ export function AuthModal() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authModalOpen, setAuthModalOpen]);
 
-  if (!authModalOpen) return null;
-
   const isLoggedIn = Boolean(user?.logged_in);
+  const isLinked = Boolean(user?.linked || user?.account_id);
   const displayName =
     user?.display_name || user?.discord_name || user?.username || 'Player';
 
@@ -100,17 +100,29 @@ export function AuthModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-      onClick={() => setAuthModalOpen(false)}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cardinal-modal-title"
-        className="w-full max-w-md rounded-2xl cardinal-stage specular-edge shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {authModalOpen && (
+        <motion.div
+          key="auth-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <motion.div
+            key="auth-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cardinal-modal-title"
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28, mass: 0.85 }}
+            className="w-full max-w-md rounded-2xl cardinal-stage specular-edge shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
         <div className="flex items-center justify-between border-b border-silver-300/12 px-6 py-4">
           <h2 id="cardinal-modal-title" className="font-display text-lg font-semibold silver-sheen">
             {isLoggedIn ? 'Account' : 'Sign In'}
@@ -147,49 +159,55 @@ export function AuthModal() {
                     {displayName}
                   </p>
                   <p className="mt-0.5 text-xs text-silver-400 font-mono truncate">
-                    {user.account_id ? `Linked ${user.account_id}` : 'Game account not linked'}
+                    {isLinked
+                      ? user.account_id
+                        ? `Linked ${user.account_id}`
+                        : 'Game account linked'
+                      : 'Game account not linked'}
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-silver-300/12 pt-4 space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-silver-100">Link Game Account</h3>
-                    <p className="text-xs text-silver-400 mt-0.5">
-                      Get a code and type it in game chat.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleGenerateLinkCode}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-gold-400/45 hover:bg-navy-800/70 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Link2 className="h-3.5 w-3.5" />
-                    Get Code
-                  </button>
-                </div>
-
-                {linkResult && (
-                  <div className="rounded-lg border border-cobalt-400/25 bg-navy-950/75 p-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs text-silver-400">Type in chat:</p>
-                      <p className="mt-0.5 font-mono text-sm text-cobalt-300 truncate">
-                        {linkResult.command}
+              {!isLinked && (
+                <div className="border-t border-silver-300/12 pt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-silver-100">Link Game Account</h3>
+                      <p className="text-xs text-silver-400 mt-0.5">
+                        Get a code and type it in game chat.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleCopyCommand}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-silver-200 border border-silver-300/15 hover:bg-navy-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                      disabled={busy}
+                      onClick={handleGenerateLinkCode}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-gold-400/45 hover:bg-navy-800/70 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 text-gold-300" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copiedLink ? 'Copied' : 'Copy'}
+                      <Link2 className="h-3.5 w-3.5" />
+                      Get Code
                     </button>
                   </div>
-                )}
-              </div>
+
+                  {linkResult && (
+                    <div className="rounded-lg border border-cobalt-400/25 bg-navy-950/75 p-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-silver-400">Type in chat:</p>
+                        <p className="mt-0.5 font-mono text-sm text-cobalt-300 truncate">
+                          {linkResult.command}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyCommand}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-silver-200 border border-silver-300/15 hover:bg-navy-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {copiedLink ? <Check className="h-3.5 w-3.5 text-gold-300" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedLink ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="border-t border-silver-300/12 pt-4 flex items-center justify-between gap-3">
                 <button
@@ -234,7 +252,9 @@ export function AuthModal() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -296,11 +296,14 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
   const games = asNum(raw.games ?? raw.matches ?? raw.games_played, 0);
   const wins = asOptNum(raw.wins);
   const losses = asOptNum(raw.losses);
+  const draws = asOptNum(raw.draws);
   const winRate =
     asOptNum(raw.win_rate ?? raw.winrate) ??
     (wins !== undefined && games > 0 ? Math.round((wins / games) * 1000) / 10 : undefined);
 
   const tier = normalizeTierGrade(raw.tier ?? raw.grade ?? raw.rank_tier);
+  const bestTierRaw = asOptStr(raw.best_tier ?? raw.peak_tier);
+  const best_tier = bestTierRaw ? normalizeTierGrade(bestTierRaw) : undefined;
   const calibrationGames = asOptNum(raw.calibration_games ?? raw.cal_games) ?? (tier === 'U' ? games : undefined);
 
   return {
@@ -308,14 +311,23 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
     account_id: asStr(raw.account_id ?? raw.id ?? raw.pb_id, ''),
     name: asStr(raw.name ?? raw.display_name ?? raw.display_string ?? raw.player_name ?? raw.account_id, 'Unknown'),
     tier,
+    best_tier,
     rating: Math.round(asNum(raw.rating ?? raw.elo ?? raw.mmr ?? raw.score, 0)),
     peak_rating: asOptNum(raw.peak_rating ?? raw.peak),
     games,
     wins,
     losses,
+    draws,
     win_rate: winRate,
     archetype: asOptStr(raw.archetype ?? raw.style ?? raw.playstyle),
     streak: asOptNum(raw.streak ?? raw.hot_streak ?? raw.win_streak),
+    kills: asOptNum(raw.kills),
+    deaths: asOptNum(raw.deaths),
+    punch_kos: asOptNum(raw.punch_kos),
+    throw_kos: asOptNum(raw.throw_kos),
+    multi_kills: asOptNum(raw.multi_kills),
+    objectives: asOptNum(raw.objectives),
+    clutches: asOptNum(raw.clutches),
     calibration_games: calibrationGames,
     calibrated: typeof raw.calibrated === 'boolean' ? raw.calibrated : tier !== 'U',
     decay_days: asOptNum(raw.decay_days ?? raw.inactive_days),
@@ -323,6 +335,82 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
     last_played: formatTimestamp(raw.last_played ?? raw.last_played_at ?? raw.updated_at ?? raw.last_seen),
     raw,
   };
+}
+
+export function getDefaultDiscordAvatar(discordId: string): string {
+  try {
+    const index = Number((BigInt(discordId) >> 22n) % 6n);
+    return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+  } catch {
+    return 'https://cdn.discordapp.com/embed/avatars/0.png';
+  }
+}
+
+export async function resolveDiscordAvatar(
+  discordId: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  const cleanId = discordId.trim();
+  if (!/^\d{15,22}$/.test(cleanId)) return undefined;
+
+  const cacheKey = `cardinal.discord_avatar.${cleanId}`;
+  try {
+    const cached = sessionStorage.getItem(cacheKey);
+    if (cached) return cached;
+  } catch {
+    // ignore storage access issues
+  }
+
+  const endpoints = [
+    async (): Promise<string | undefined> => {
+      const res = await fetch(`https://discordlookup.mesalytic.moe/v1/user/${cleanId}`, {
+        signal,
+      });
+      if (!res.ok) return undefined;
+      const data = asObj(await res.json());
+      const avatarObj = asObj(data.avatar);
+      const link = asOptStr(avatarObj.link);
+      if (link) return link;
+      const hash = asOptStr(avatarObj.id);
+      if (hash) {
+        const ext = hash.startsWith('a_') ? 'gif' : 'webp';
+        return `https://cdn.discordapp.com/avatars/${cleanId}/${hash}.${ext}?size=128`;
+      }
+      return undefined;
+    },
+    async (): Promise<string | undefined> => {
+      const res = await fetch(`https://japi.rest/discord/v1/user/${cleanId}`, { signal });
+      if (!res.ok) return undefined;
+      const data = asObj(asObj(await res.json()).data);
+      const avatarUrl = asOptStr(data.avatarURL);
+      if (avatarUrl) return avatarUrl;
+      const hash = asOptStr(data.avatar);
+      if (hash) {
+        const ext = hash.startsWith('a_') ? 'gif' : 'webp';
+        return `https://cdn.discordapp.com/avatars/${cleanId}/${hash}.${ext}?size=128`;
+      }
+      return undefined;
+    },
+  ];
+
+  for (const tryLookup of endpoints) {
+    if (signal?.aborted) return undefined;
+    try {
+      const url = await tryLookup();
+      if (url) {
+        try {
+          sessionStorage.setItem(cacheKey, url);
+        } catch {
+          // ignore
+        }
+        return url;
+      }
+    } catch {
+      // try next provider
+    }
+  }
+
+  return getDefaultDiscordAvatar(cleanId);
 }
 
 export interface CardinalClientConfig {

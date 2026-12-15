@@ -296,10 +296,12 @@ export function MyTeamView() {
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-silver-400">
               <span className="text-silver-200 font-medium">{displayName}</span>
-              {user.account_id ? (
+              {user.linked || user.account_id ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono text-xs text-cobalt-300">{user.account_id}</span>
+                  <span className="font-mono text-xs text-cobalt-300">
+                    {user.account_id || 'Linked'}
+                  </span>
                 </>
               ) : (
                 <>
@@ -358,7 +360,7 @@ export function MyTeamView() {
       )}
 
       {/* Account Link Prompt if unlinked */}
-      {!user.account_id && (
+      {!(user.linked || user.account_id) && (
         <div className="cardinal-surface rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-silver-100">

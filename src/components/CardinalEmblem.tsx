@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function CardinalLogo({
   size = 'sm',
@@ -46,6 +46,11 @@ export function DiscordAvatar({
   size?: 'sm' | 'md';
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   const label = (name || 'U').trim();
   const initial = label.charAt(0).toUpperCase() || 'U';
   const dims = size === 'md' ? 'h-10 w-10 text-sm' : 'h-6 w-6 text-xs';

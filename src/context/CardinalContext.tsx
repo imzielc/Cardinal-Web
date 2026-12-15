@@ -1,5 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CardinalApiError, CardinalClient, isNetworkError } from '../api/cardinal';
+import {
+  CardinalApiError,
+  CardinalClient,
+  isNetworkError,
+  resolveDiscordAvatar,
+} from '../api/cardinal';
 import type { HealthResponse, WhoAmI } from '../types/cardinal';
 
 export const CARDINAL_API_URL = 'https://api.thecardinal.dpdns.org';
@@ -89,7 +94,21 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const me = await client.whoami();
-      setUser(me.logged_in ? me : null);
+      if (!me.logged_in) {
+        setUser(null);
+        return;
+      }
+      if (!me.avatar && me.discord_id) {
+        try {
+          const cached = sessionStorage.getItem(`cardinal.discord_avatar.${me.discord_id}`);
+          if (cached) {
+            me.avatar = cached;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      setUser(me);
     } catch (err) {
       setUser(null);
       if (!(err instanceof CardinalApiError && (err.status === 401 || err.status === 403))) {
@@ -99,6 +118,30 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       setAuthLoading(false);
     }
   }, [client]);
+
+  useEffect(() => {
+    if (!user?.logged_in || user.avatar || !user.discord_id) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+
+    void resolveDiscordAvatar(user.discord_id, controller.signal)
+      .then((resolvedUrl) => {
+        if (!resolvedUrl || controller.signal.aborted) return;
+        setUser((prev) =>
+          prev && prev.discord_id === user.discord_id && !prev.avatar
+            ? { ...prev, avatar: resolvedUrl }
+            : prev
+        );
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+      });
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [user?.logged_in, user?.avatar, user?.discord_id]);
 
   const logout = useCallback(async () => {
     try {
