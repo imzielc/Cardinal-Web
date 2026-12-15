@@ -3,12 +3,12 @@ import { RefreshCw } from 'lucide-react';
 import type { TierGrade } from '../types/cardinal';
 
 const TIER_STYLE: Record<TierGrade, { text: string; bar: string; label: string }> = {
-  S: { text: 'text-[#F4F9FF] font-semibold drop-shadow-[0_0_10px_rgba(147,197,253,0.45)]', bar: 'bg-gradient-to-r from-[#E2EEFF] to-[#60A5FA]', label: 'Sterling · ≥1850 & Top 5%' },
-  A: { text: 'text-[#60A5FA] font-semibold', bar: 'bg-[#3B82F6]', label: 'Apex Cobalt' },
-  B: { text: 'text-[#D3E0F2] font-medium', bar: 'bg-[#94B0D6]', label: 'Brushed Silver' },
-  C: { text: 'text-[#95A9C6] font-medium', bar: 'bg-[#647B9E]', label: 'Steel' },
-  D: { text: 'text-[#6C809E] font-medium', bar: 'bg-[#475A77]', label: 'Iron' },
-  U: { text: 'text-[#8499B8] font-normal', bar: 'bg-[#384A66]', label: '5-Game Calibration' },
+  S: { text: 'text-[#FBE4A2] font-semibold drop-shadow-[0_0_10px_rgba(242,201,107,0.42)]', bar: 'bg-gradient-to-r from-[#FBE4A2] to-[#5B9EFF]', label: 'S Tier' },
+  A: { text: 'text-[#5B9EFF] font-semibold', bar: 'bg-[#3378F6]', label: 'A Tier' },
+  B: { text: 'text-[#D9E4F5] font-medium', bar: 'bg-[#8EC5FF]', label: 'B Tier' },
+  C: { text: 'text-[#9FB4D6] font-medium', bar: 'bg-[#647B9E]', label: 'C Tier' },
+  D: { text: 'text-[#6C809E] font-medium', bar: 'bg-[#475A77]', label: 'D Tier' },
+  U: { text: 'text-[#7C92B8] font-normal', bar: 'bg-[#384A66]', label: 'Unranked' },
 };
 
 export function TierMark({ tier, size = 'sm' }: { tier: TierGrade; size?: 'sm' | 'lg' }) {
@@ -37,7 +37,7 @@ export function ErrorState({
   return (
     <div className="cardinal-surface rounded-xl px-6 py-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-silver-100">Unable to load data</p>
+        <p className="text-sm font-semibold text-silver-100">Couldn&apos;t load data</p>
         <p className="mt-1 text-sm text-silver-400 break-words">{message}</p>
       </div>
       <div className="flex items-center gap-3 shrink-0">

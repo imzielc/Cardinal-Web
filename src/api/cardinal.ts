@@ -450,6 +450,19 @@ export class CardinalClient {
     );
     const accountId = asOptStr(user.account_id ?? raw.account_id ?? user.linked_account);
 
+    const rawAvatar = asOptStr(
+      raw.avatar_url ?? user.avatar_url ?? raw.discord_avatar ?? user.discord_avatar ?? raw.avatar ?? user.avatar
+    );
+    let avatar: string | undefined;
+    if (rawAvatar) {
+      if (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://')) {
+        avatar = rawAvatar;
+      } else if (discordId) {
+        const ext = rawAvatar.startsWith('a_') ? 'gif' : 'webp';
+        avatar = `https://cdn.discordapp.com/avatars/${encodeURIComponent(discordId)}/${encodeURIComponent(rawAvatar)}.${ext}?size=128`;
+      }
+    }
+
     return {
       logged_in: loggedIn,
       authenticated: loggedIn,
@@ -459,7 +472,7 @@ export class CardinalClient {
       discord_name: discordName ?? null,
       username: asOptStr(user.username ?? raw.username ?? discordName ?? user.name),
       display_name: asOptStr(user.display_name ?? user.global_name ?? discordName ?? user.username ?? raw.username),
-      avatar: asOptStr(user.avatar ?? raw.avatar),
+      avatar,
       account_id: accountId ?? null,
       expires_at: asOptNum(raw.expires_at),
       authority,

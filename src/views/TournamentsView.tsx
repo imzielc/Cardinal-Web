@@ -3,7 +3,7 @@ import { ArrowUpDown, ChevronRight, LayoutGrid, List, RefreshCw, Search, X } fro
 import { motion } from 'motion/react';
 import { isNetworkError, isNotFoundError, pickDefaultSeasonId } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
-import { CardinalCompassArtwork, TrophyCrest } from '../components/CardinalEmblem';
+import { CardinalLogo, TrophyCrest } from '../components/CardinalEmblem';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
   GroupTable,
@@ -20,11 +20,11 @@ import type {
 type SeasonTab = 'matches' | 'group-stage' | 'teams' | 'placements' | 'stats' | 'waitlist';
 
 const SEASON_TABS: Array<{ id: SeasonTab; label: string }> = [
-  { id: 'matches', label: 'Matches & Rounds' },
-  { id: 'group-stage', label: 'Group Stage' },
+  { id: 'matches', label: 'Matches' },
+  { id: 'group-stage', label: 'Groups' },
   { id: 'teams', label: 'Teams' },
   { id: 'placements', label: 'Placements' },
-  { id: 'stats', label: 'Player Stats' },
+  { id: 'stats', label: 'Stats' },
   { id: 'waitlist', label: 'Waitlist' },
 ];
 
@@ -378,49 +378,48 @@ export function TournamentsView({
     >
       {/* Season Hero Banner */}
       <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 space-y-6 overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute -right-10 -top-12 opacity-25"
-        >
-          <CardinalCompassArtwork className="w-60 h-60" />
-        </div>
-        <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-silver-400">
-              <span className="text-cobalt-400">Cardinal Tournament</span>
-              {seasonDetail?.id && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{seasonDetail.id}</span>
-                </>
-              )}
-              {seasonDetail?.started_at && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{seasonDetail.started_at}</span>
-                </>
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div className="flex items-center gap-5 min-w-0">
+            <div className="hidden sm:block shrink-0">
+              <CardinalLogo size="lg" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-silver-400">
+                <span className="text-gold-300">Tournaments</span>
+                {seasonDetail?.id && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">Season {seasonDetail.id}</span>
+                  </>
+                )}
+                {seasonDetail?.started_at && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{seasonDetail.started_at}</span>
+                  </>
+                )}
+              </div>
+              <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
+                {seasonDetail?.name ?? 'Tournaments'}
+              </h1>
+              {seasonDetail?.description && (
+                <p className="mt-1.5 text-sm text-silver-300/90 max-w-xl">
+                  {seasonDetail.description}
+                </p>
               )}
             </div>
-            <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-              {seasonDetail?.name ?? 'Tournaments'}
-            </h1>
-            {seasonDetail?.description && (
-              <p className="mt-2 text-sm text-silver-300/90 max-w-2xl leading-relaxed">
-                {seasonDetail.description}
-              </p>
-            )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
             <label htmlFor="season-select" className="sr-only">
-              Select tournament season
+              Season
             </label>
             <select
               id="season-select"
               value={selectedSeasonId}
               onChange={(e) => setSelectedSeasonId(e.target.value)}
               disabled={seasonsLoading || seasons.length === 0}
-              className="h-10 min-w-[220px] rounded-lg border border-silver-300/20 bg-navy-950/90 px-3.5 text-sm text-silver-100 focus:border-cobalt-400"
+              className="h-10 min-w-[210px] rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md px-3.5 text-sm text-silver-100 focus:border-cobalt-400"
             >
               {seasons.length === 0 ? (
                 <option value="">No tournaments yet</option>
@@ -440,46 +439,45 @@ export function TournamentsView({
 
             <button
               type="button"
-              aria-label="Refresh season data"
+              aria-label="Refresh"
               onClick={() => {
                 void loadSeasons();
                 void loadTabData();
               }}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-silver-300/20 bg-navy-950/90 text-silver-300 hover:border-cobalt-400/50 hover:text-white transition-colors shrink-0 cursor-pointer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md text-silver-300 hover:border-gold-400/50 hover:text-white transition-colors shrink-0 cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${seasonsLoading || tabLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
 
-        {/* Clean Horizontal Metric Rail */}
         {seasonDetail && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-silver-300/12 pt-5">
             <div>
-              <p className="text-xs text-silver-500">Phase</p>
-              <p className="mt-1 text-sm font-semibold text-cobalt-400">{seasonDetail.status}</p>
+              <p className="text-xs text-silver-500">Status</p>
+              <p className="mt-1 text-sm font-semibold text-cobalt-300">{seasonDetail.status}</p>
             </div>
             <div>
               <p className="text-xs text-silver-500">Format</p>
               <p className="mt-1 text-sm font-medium text-silver-100">
-                {seasonDetail.format ?? 'Standard Bracket'}
+                {seasonDetail.format ?? 'Standard'}
               </p>
             </div>
             <div>
-              <p className="text-xs text-silver-500">Registered Teams</p>
+              <p className="text-xs text-silver-500">Teams</p>
               <p className="mt-1 font-mono tabular-nums text-sm font-medium text-silver-100">
                 {seasonDetail.team_count !== undefined
                   ? seasonDetail.max_teams
                     ? `${seasonDetail.team_count} / ${seasonDetail.max_teams}`
                     : String(seasonDetail.team_count)
-                  : '—'}
+                  : '-'}
               </p>
             </div>
             <div>
-              <p className="text-xs text-silver-500">Registration</p>
+              <p className="text-xs text-silver-500">Signups</p>
               <p className="mt-1 text-sm font-medium text-silver-200">
                 {seasonDetail.registration_open === undefined
-                  ? '—'
+                  ? '-'
                   : seasonDetail.registration_open
                     ? 'Open'
                     : 'Closed'}
@@ -496,13 +494,12 @@ export function TournamentsView({
       ) : seasons.length === 0 ? (
         <EmptyState
           title="No tournaments yet"
-          description="This Cardinal server has not created any tournament seasons yet."
+          description="No seasons created yet."
         />
       ) : (
         <>
-          {/* Season Sub-Navigation & Controls */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center gap-1 overflow-x-auto rounded-lg bg-navy-900/90 p-1 border border-silver-300/12">
+            <div className="flex items-center gap-1 overflow-x-auto rounded-lg bg-navy-900/65 backdrop-blur-md p-1 border border-silver-300/14">
               {SEASON_TABS.map((t) => {
                 const isActive = activeTab === t.id;
                 return (
@@ -614,8 +611,8 @@ export function TournamentsView({
 
                   {filteredMatches.length === 0 ? (
                     <EmptyState
-                      title="No matches to display"
-                      description="Matches will appear here once rounds and brackets are generated for this season."
+                      title="No matches yet"
+                      description="Matches will show up here once rounds start."
                     />
                   ) : matchLayout === 'cards' ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -652,7 +649,7 @@ export function TournamentsView({
                                     aWon ? 'font-semibold text-cobalt-400' : 'text-silver-400'
                                   }`}
                                 >
-                                  {m.score_a ?? '—'}
+                                  {m.score_a ?? '-'}
                                 </span>
                               </div>
                               <div className="h-px bg-silver-300/10" />
@@ -671,7 +668,7 @@ export function TournamentsView({
                                     bWon ? 'font-semibold text-cobalt-400' : 'text-silver-400'
                                   }`}
                                 >
-                                  {m.score_b ?? '—'}
+                                  {m.score_b ?? '-'}
                                 </span>
                               </div>
                             </div>
@@ -715,7 +712,7 @@ export function TournamentsView({
                                     {m.key}
                                   </td>
                                   <td className="py-3.5 px-3 text-silver-300 whitespace-nowrap">
-                                    {m.round || m.stage || m.group || '—'}
+                                    {m.round || m.stage || m.group || '-'}
                                   </td>
                                   <td className="py-3.5 px-3">
                                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -730,8 +727,8 @@ export function TournamentsView({
                                   </td>
                                   <td className="py-3.5 px-3 text-right font-mono tabular-nums text-silver-200 whitespace-nowrap">
                                     {m.score_a !== null && m.score_b !== null
-                                      ? `${m.score_a} – ${m.score_b}`
-                                      : '—'}
+                                      ? `${m.score_a} - ${m.score_b}`
+                                      : '-'}
                                   </td>
                                   <td className="py-3.5 pl-3 pr-5 text-right text-xs whitespace-nowrap">
                                     <span className={m.winner ? 'text-cobalt-400 font-medium' : 'text-silver-400'}>
@@ -754,7 +751,7 @@ export function TournamentsView({
                 groups.length === 0 ? (
                   <EmptyState
                     title="No group stage for this season"
-                    description="This season does not use a group stage or standings have not been seeded."
+                    description="No group standings for this season."
                   />
                 ) : (
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -810,7 +807,7 @@ export function TournamentsView({
                                     {row.losses}
                                   </td>
                                   <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-300">
-                                    {row.diff !== undefined ? (row.diff > 0 ? `+${row.diff}` : row.diff) : '—'}
+                                    {row.diff !== undefined ? (row.diff > 0 ? `+${row.diff}` : row.diff) : '-'}
                                   </td>
                                   <td className="py-3 pl-2 pr-5 text-right font-mono tabular-nums font-semibold text-cobalt-400">
                                     {row.points}
@@ -830,8 +827,8 @@ export function TournamentsView({
               {activeTab === 'teams' && (
                 filteredTeams.length === 0 ? (
                   <EmptyState
-                    title="No teams registered"
-                    description="No teams matched your query or registered in this season yet."
+                    title="No teams found"
+                    description="No teams signed up yet."
                   />
                 ) : (
                   <div className="cardinal-surface rounded-xl overflow-hidden">
@@ -869,19 +866,19 @@ export function TournamentsView({
                               <td className="py-3.5 px-3 text-silver-300">
                                 {team.mains.length > 0
                                   ? team.mains.map((m) => m.name).join(' · ')
-                                  : '—'}
+                                  : '-'}
                               </td>
                               <td className="py-3.5 px-3 text-right font-mono tabular-nums text-silver-400 whitespace-nowrap">
                                 {team.bench.length}
                               </td>
                               <td className="py-3.5 px-3 text-right font-mono tabular-nums text-silver-200 whitespace-nowrap">
                                 {team.wins !== undefined || team.losses !== undefined
-                                  ? `${team.wins ?? 0}W – ${team.losses ?? 0}L`
-                                  : '—'}
+                                  ? `${team.wins ?? 0}W - ${team.losses ?? 0}L`
+                                  : '-'}
                               </td>
                               <td className="py-3.5 pl-3 pr-5 text-right">
                                 <span className="inline-flex items-center gap-1 text-xs font-medium text-cobalt-400">
-                                  Inspect
+                                  View
                                   <ChevronRight className="h-3.5 w-3.5" />
                                 </span>
                               </td>
@@ -898,12 +895,11 @@ export function TournamentsView({
               {activeTab === 'placements' && (
                 placements.length === 0 ? (
                   <EmptyState
-                    title="Placements not finalized"
-                    description="Final season placements will be published once the tournament concludes."
+                    title="No placements yet"
+                    description="Final standings show up here after the tournament ends."
                   />
                 ) : (
                   <div className="space-y-6">
-                    {/* Podium Top 3 */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       {podiumTop3.map((p) => (
                         <article
@@ -915,7 +911,7 @@ export function TournamentsView({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <span className="font-mono tabular-nums text-sm font-semibold text-cobalt-400">
+                            <span className={`font-mono tabular-nums text-sm font-semibold ${p.place === 1 ? 'text-gold-300' : 'text-cobalt-400'}`}>
                               #{p.place} Place
                             </span>
                             <TrophyCrest rank={p.place} className="h-7 w-7" />
@@ -932,8 +928,8 @@ export function TournamentsView({
                           </div>
                           {(p.record || p.prize) && (
                             <div className="border-t border-silver-300/10 pt-3 flex items-center justify-between text-xs font-mono tabular-nums text-silver-300">
-                              <span>{p.record ?? '—'}</span>
-                              {p.prize && <span className="text-cobalt-300">{p.prize}</span>}
+                              <span>{p.record ?? '-'}</span>
+                              {p.prize && <span className="text-gold-300">{p.prize}</span>}
                             </div>
                           )}
                         </article>
@@ -983,8 +979,8 @@ export function TournamentsView({
               {activeTab === 'stats' && (
                 sortedStats.length === 0 ? (
                   <EmptyState
-                    title="No tournament stats recorded"
-                    description="Per-season tournament match statistics will appear here after official matches are played."
+                    title="No stats yet"
+                    description="Player stats appear after official matches."
                   />
                 ) : (
                   <div className="space-y-5">
@@ -1049,7 +1045,7 @@ export function TournamentsView({
                                     <div className="font-mono text-xs text-silver-500">{s.account_id}</div>
                                   )}
                                 </td>
-                                <td className="py-3 px-3 text-silver-300">{s.team ?? '—'}</td>
+                                <td className="py-3 px-3 text-silver-300">{s.team ?? '-'}</td>
                                 <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-100">
                                   {s.kills}
                                 </td>
@@ -1083,7 +1079,7 @@ export function TournamentsView({
                 waitlist.length === 0 ? (
                   <EmptyState
                     title="Waitlist is empty"
-                    description="No free agents are currently on the waitlist for this season."
+                    description="No players on the waitlist right now."
                   />
                 ) : (
                   <div className="cardinal-surface rounded-xl overflow-hidden">
@@ -1105,16 +1101,16 @@ export function TournamentsView({
                                 {entry.name}
                               </td>
                               <td className="py-3.5 px-3 font-mono text-xs text-silver-400">
-                                {entry.discord_id || '—'}
+                                {entry.discord_id || '-'}
                               </td>
                               <td className="py-3.5 px-3 font-mono text-xs text-silver-300">
-                                {entry.account_id || '—'}
+                                {entry.account_id || '-'}
                               </td>
                               <td className="py-3.5 px-3 text-silver-300">
-                                {entry.note || '—'}
+                                {entry.note || '-'}
                               </td>
                               <td className="py-3.5 pl-3 pr-5 text-right font-mono text-xs text-silver-400 whitespace-nowrap">
-                                {entry.joined_at || '—'}
+                                {entry.joined_at || '-'}
                               </td>
                             </tr>
                           ))}
@@ -1140,25 +1136,25 @@ export function TournamentsView({
             animate={{ x: 0, opacity: 1 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Team details"
-            className="w-full max-w-lg bg-navy-900 border-l border-silver-300/15 h-full overflow-y-auto p-6 space-y-6"
+            className="w-full max-w-lg bg-navy-900/92 backdrop-blur-md border-l border-silver-300/15 h-full overflow-y-auto p-6 space-y-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 border-b border-silver-300/12 pb-4">
               <div>
                 <h2 className="font-display text-xl font-semibold silver-sheen">
-                  {teamDetail?.name ?? 'Team Details'}
+                  {teamDetail?.name ?? 'Team'}
                 </h2>
                 {teamDetail && (
                   <p className="mt-1 text-xs text-silver-400 font-mono">
                     ID {teamDetail.id}
                     {teamDetail.seed !== undefined ? ` · Seed #${teamDetail.seed}` : ''}
-                    {teamRecord ? ` · ${teamRecord.wins}W – ${teamRecord.losses}L` : ''}
+                    {teamRecord ? ` · ${teamRecord.wins}W - ${teamRecord.losses}L` : ''}
                   </p>
                 )}
               </div>
               <button
                 type="button"
-                aria-label="Close team panel"
+                aria-label="Close"
                 onClick={() => setSelectedTeamId(null)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-silver-400 hover:bg-navy-800 hover:text-white cursor-pointer"
               >
@@ -1177,14 +1173,15 @@ export function TournamentsView({
               <div className="space-y-6">
                 <div>
                   <h3 className="text-xs font-medium text-silver-400 mb-2.5">
-                    Main Roster ({teamDetail.mains.length}) · Ready threshold:{' '}
+                    Roster ({teamDetail.mains.length}) · Needs{' '}
                     <span className="font-mono text-silver-200">
                       {Math.max(1, teamDetail.mains.length - 1)}
-                    </span>
+                    </span>{' '}
+                    /ready
                   </h3>
                   <div className="divide-y divide-silver-300/10 border-y border-silver-300/10">
                     {teamDetail.mains.length === 0 ? (
-                      <p className="py-3 text-sm text-silver-400">No main players listed.</p>
+                      <p className="py-3 text-sm text-silver-400">No players listed.</p>
                     ) : (
                       teamDetail.mains.map((m, i) => (
                         <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-sm">
@@ -1224,10 +1221,10 @@ export function TournamentsView({
                 {teamRecord && (
                   <div>
                     <h3 className="text-xs font-medium text-silver-400 mb-2.5">
-                      Match Record ({teamRecord.wins}W – {teamRecord.losses}L)
+                      Matches ({teamRecord.wins}W - {teamRecord.losses}L)
                     </h3>
                     {teamRecord.matches.length === 0 ? (
-                      <p className="text-sm text-silver-400">No completed matches recorded yet.</p>
+                      <p className="text-sm text-silver-400">No matches yet.</p>
                     ) : (
                       <div className="divide-y divide-silver-300/10 border-y border-silver-300/10">
                         {teamRecord.matches.map((m) => (
@@ -1242,7 +1239,7 @@ export function TournamentsView({
                             </div>
                             <span className="font-mono tabular-nums text-xs text-cobalt-400 shrink-0">
                               {m.score_a !== null && m.score_b !== null
-                                ? `${m.score_a} – ${m.score_b}`
+                                ? `${m.score_a} - ${m.score_b}`
                                 : m.winner ?? m.status}
                             </span>
                           </div>

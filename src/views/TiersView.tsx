@@ -19,12 +19,12 @@ const TIER_DIVISIONS: Array<{
   rule: string;
   rollover: string;
 }> = [
-  { grade: 'S', name: 'Sterling', rule: '≥ 1850 & Top 5% · 14d decay', rollover: 'S → A' },
-  { grade: 'A', name: 'Apex', rule: 'High division · 14d decay to 1450', rollover: 'A → B' },
-  { grade: 'B', name: 'Silver', rule: 'Calibration cap · 45-pt buffer', rollover: 'B → C' },
-  { grade: 'C', name: 'Steel', rule: 'Standard competitive lobby', rollover: 'C → D' },
-  { grade: 'D', name: 'Iron', rule: 'Entry ranked division', rollover: 'D → D' },
-  { grade: 'U', name: 'Uncalibrated', rule: '5-game placement window', rollover: 'Reset' },
+  { grade: 'S', name: 'S Tier', rule: '1850+ & Top 5%', rollover: 'S to A' },
+  { grade: 'A', name: 'A Tier', rule: 'High division', rollover: 'A to B' },
+  { grade: 'B', name: 'B Tier', rule: 'Placement cap', rollover: 'B to C' },
+  { grade: 'C', name: 'C Tier', rule: 'Mid division', rollover: 'C to D' },
+  { grade: 'D', name: 'D Tier', rule: 'Entry division', rollover: 'D to D' },
+  { grade: 'U', name: 'Unranked', rule: '5 placement games', rollover: 'Reset' },
 ];
 
 const LIMIT_OPTIONS = [25, 50, 100, 250];
@@ -136,9 +136,9 @@ export function TiersView() {
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
           <div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-silver-400">
-              <span className="text-cobalt-400">Casual &amp; Public Lobbies</span>
+              <span className="text-gold-300">Public Lobbies</span>
               <span aria-hidden="true">·</span>
-              <span>60-Day Season Cycle</span>
+              <span>60-Day Cycle</span>
               {seasonData?.total_players !== undefined && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -150,19 +150,18 @@ export function TiersView() {
               {seasonData?.ends_at && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>Rollover {seasonData.ends_at}</span>
+                  <span>Ends {seasonData.ends_at}</span>
                 </>
               )}
             </div>
             <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-              {seasonData?.season_name || 'Public Tier Ladder'}
+              {seasonData?.season_name || 'Tier Ladder'}
             </h1>
-            <p className="mt-2 text-sm text-silver-400 max-w-2xl leading-relaxed">
-              Isolated from tournament statistics. Tracks event-driven lobby performance across [S]–[U] tiers, playstyle archetypes, and hot streaks.
+            <p className="mt-1.5 text-sm text-silver-400 max-w-xl">
+              Ranked tiers for public games, separate from tournaments.
             </p>
           </div>
 
-          {/* Direct Account ID Lookup */}
           <form onSubmit={handleLookupSubmit} className="flex items-center gap-2 w-full lg:w-auto">
             <div className="relative flex-1 lg:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-500" />
@@ -170,8 +169,8 @@ export function TiersView() {
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Lookup account (a-XXX)..."
-                className="h-10 w-full rounded-lg border border-silver-300/20 bg-navy-950/90 pl-9 pr-3 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
+                placeholder="Account ID (a-XXX)"
+                className="h-10 w-full rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md pl-9 pr-3 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
               />
             </div>
             <button
@@ -179,7 +178,7 @@ export function TiersView() {
               disabled={lookupLoading || !lookupInput.trim()}
               className="btn-cardinal-primary h-10 px-4 text-sm font-medium text-white disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {lookupLoading ? 'Finding...' : 'Lookup'}
+              {lookupLoading ? 'Finding...' : 'Find'}
             </button>
           </form>
         </div>
@@ -312,13 +311,13 @@ export function TiersView() {
                       <div>
                         <p className="text-xs text-silver-500">Rank</p>
                         <p className="mt-1 font-mono tabular-nums text-lg text-silver-100">
-                          {lookupResult.rank ? `#${lookupResult.rank}` : '—'}
+                          {lookupResult.rank ? `#${lookupResult.rank}` : '-'}
                         </p>
                       </div>
                       <div>
                         <p className="text-xs text-silver-500">Peak Rating</p>
                         <p className="mt-1 font-mono tabular-nums text-lg text-silver-200">
-                          {lookupResult.peak_rating ?? '—'}
+                          {lookupResult.peak_rating ?? '-'}
                         </p>
                       </div>
                       <div>
@@ -330,7 +329,7 @@ export function TiersView() {
                       <div>
                         <p className="text-xs text-silver-500">Win Rate</p>
                         <p className="mt-1 font-mono tabular-nums text-lg text-silver-200">
-                          {lookupResult.win_rate !== undefined ? `${lookupResult.win_rate}%` : '—'}
+                          {lookupResult.win_rate !== undefined ? `${lookupResult.win_rate}%` : '-'}
                         </p>
                       </div>
                       <div>
@@ -473,8 +472,8 @@ export function TiersView() {
             <TableSkeleton rows={10} cols={6} />
           ) : filteredPlayers.length === 0 ? (
             <EmptyState
-              title="No players in this tier view"
-              description="No players match the current tier filter, or tiers.enable is currently inactive on the server."
+              title="No players found"
+              description="No players match this filter yet."
             />
           ) : (
             <div className="cardinal-surface rounded-xl overflow-hidden">
@@ -485,7 +484,7 @@ export function TiersView() {
                       <th className="py-3 pl-5 pr-2 w-14">Rank</th>
                       <th className="py-3 px-3 w-16">Tier</th>
                       <th className="py-3 px-3">Player</th>
-                      <th className="py-3 px-3">Archetype</th>
+                      <th className="py-3 px-3">Style</th>
                       <th className="py-3 px-3 text-right">Games</th>
                       <th className="py-3 px-3 text-right">Streak</th>
                       <th className="py-3 pl-3 pr-5 text-right">Rating</th>
@@ -511,7 +510,7 @@ export function TiersView() {
                           )}
                         </td>
                         <td className="py-3.5 px-3 text-silver-300">
-                          {p.archetype ?? '—'}
+                          {p.archetype ?? '-'}
                         </td>
                         <td className="py-3.5 px-3 text-right font-mono tabular-nums text-silver-300">
                           {p.games}
@@ -520,7 +519,7 @@ export function TiersView() {
                           {p.streak !== undefined && p.streak >= 3 ? (
                             <span className="text-cobalt-400">{p.streak} hot</span>
                           ) : (
-                            <span className="text-silver-500">—</span>
+                            <span className="text-silver-500">-</span>
                           )}
                         </td>
                         <td className="py-3.5 pl-3 pr-5 text-right font-mono tabular-nums font-semibold text-silver-100">
@@ -535,7 +534,6 @@ export function TiersView() {
           )}
       </>
 
-      {/* Collapsible Cardinal Tier Mechanics Reference */}
       <div className="cardinal-surface rounded-xl overflow-hidden">
         <button
           type="button"
@@ -544,10 +542,10 @@ export function TiersView() {
         >
           <div>
             <h2 className="font-display text-sm font-semibold text-silver-100">
-              Cardinal Tier Mechanics &amp; Anti-Farm Specification
+              How Tiers Work
             </h2>
             <p className="text-xs text-silver-400 mt-0.5">
-              60-day soft rollover, calibration cap, 45-pt demotion hysteresis, 14-day decay, and lobby scaling.
+              60-day seasons, 5 placement games, and inactivity decay.
             </p>
           </div>
           {rulesOpen ? (
@@ -559,31 +557,22 @@ export function TiersView() {
 
         {rulesOpen && (
           <div className="border-t border-silver-300/12 px-6 py-5 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-silver-300 leading-relaxed">
-            <div className="space-y-2">
-              <h3 className="text-silver-100 font-semibold text-sm">Calibration &amp; S-Tier</h3>
+            <div className="space-y-1.5">
+              <h3 className="text-silver-100 font-semibold text-sm">Placements &amp; S Tier</h3>
               <p>
-                New players begin in <span className="font-mono text-silver-100">[U]</span> for a 5-game calibration (capped at <span className="font-mono text-silver-100">[B]</span>). Qualifying for <span className="font-mono text-silver-100">[S]</span> requires at least <span className="font-mono tabular-nums text-silver-100">1850</span> rating and top 5% standing.
-              </p>
-              <p>
-                Matches require at least 3 players. Demotions are buffered by a <span className="font-mono tabular-nums">45</span>-point hysteresis margin.
+                New players start in [U] for 5 placement games (capped at [B]). S tier requires 1850+ rating and top 5%.
               </p>
             </div>
-            <div className="space-y-2">
-              <h3 className="text-silver-100 font-semibold text-sm">Rollover, Decay &amp; Anti-Farm</h3>
+            <div className="space-y-1.5">
+              <h3 className="text-silver-100 font-semibold text-sm">Decay &amp; Reset</h3>
               <p>
-                Seasons archive every 60 days with a downward soft reset (<span className="font-mono">S→A, A→B, B→C, C→D, D→D</span>).
-              </p>
-              <p>
-                <span className="font-mono">[A]</span> and <span className="font-mono">[S]</span> players incur lazy inactivity decay after 14 days (<span className="font-mono tabular-nums">-10</span>/day down to <span className="font-mono tabular-nums">1450</span>). Gains scale to <span className="font-mono">0.25x</span> for A/S vs D/C in 3-player lobbies.
+                Seasons reset down one tier every 60 days. After 14 idle days, A and S players drop 10 points per day down to 1450.
               </p>
             </div>
-            <div className="space-y-2">
-              <h3 className="text-silver-100 font-semibold text-sm">Archetypes &amp; Chat Commands</h3>
+            <div className="space-y-1.5">
+              <h3 className="text-silver-100 font-semibold text-sm">In-Game Commands</h3>
               <p className="font-mono text-silver-200">
-                /stats · /rank [cid] · /top · /list · /pb · /pm · /ping · /character
-              </p>
-              <p>
-                Archetypes: All-Rounder, Brawler, Demolitionist, Clutch, Playmaker. Hot streaks activate at 3+ consecutive wins.
+                /stats · /rank [cid] · /top · /list · /pb · /pm · /ping
               </p>
             </div>
           </div>

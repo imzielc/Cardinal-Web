@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, KeyRound, Link2, LogOut, RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Copy, ExternalLink, Link2, LogOut, RefreshCw, X } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
 import type { LinkRequestResponse } from '../types/cardinal';
+import { DiscordAvatar } from './CardinalEmblem';
 
 export function AuthModal() {
   const {
-    bearerToken,
-    setBearerToken,
     client,
     user,
     authLoading,
@@ -16,12 +15,6 @@ export function AuthModal() {
     setAuthModalOpen,
   } = useCardinal();
 
-  const [tokenInput, setTokenInput] = useState(bearerToken);
-  const [secretCode, setSecretCode] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginMode, setLoginMode] = useState<'discord' | 'credentials' | 'token'>('discord');
-
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [linkResult, setLinkResult] = useState<LinkRequestResponse | null>(null);
@@ -29,10 +22,9 @@ export function AuthModal() {
 
   useEffect(() => {
     if (authModalOpen) {
-      setTokenInput(bearerToken);
       setFeedback(null);
     }
-  }, [authModalOpen, bearerToken]);
+  }, [authModalOpen]);
 
   useEffect(() => {
     if (!authModalOpen) return;
@@ -45,6 +37,10 @@ export function AuthModal() {
 
   if (!authModalOpen) return null;
 
+  const isLoggedIn = Boolean(user?.logged_in);
+  const displayName =
+    user?.display_name || user?.discord_name || user?.username || 'Player';
+
   const handleDiscordSignIn = async () => {
     setBusy(true);
     setFeedback(null);
@@ -54,70 +50,22 @@ export function AuthModal() {
     } catch (err) {
       setFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to start Discord OAuth.',
+        text: err instanceof Error ? err.message : 'Could not open Discord sign-in.',
       });
       setBusy(false);
     }
   };
 
-  const handleCredentialsLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRefreshSession = async () => {
     setBusy(true);
     setFeedback(null);
     try {
-      const payload: Record<string, string> = {};
-      if (secretCode.trim()) payload.secret_code = secretCode.trim();
-      if (username.trim()) payload.username = username.trim();
-      if (password.trim()) payload.password = password.trim();
-
-      const res = await client.login(payload);
-      if (res.token) {
-        setBearerToken(res.token);
-      }
       await refreshSession();
-      setSecretCode('');
-      setPassword('');
-      setFeedback({ kind: 'ok', text: 'Signed in successfully.' });
+      setFeedback({ kind: 'ok', text: 'Updated.' });
     } catch (err) {
       setFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'Login failed.',
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSaveToken = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setFeedback(null);
-    setBearerToken(tokenInput.trim());
-    try {
-      await new Promise((r) => setTimeout(r, 40));
-      setFeedback({
-        kind: 'ok',
-        text: tokenInput.trim()
-          ? 'Bearer token saved for this browser session.'
-          : 'Bearer token cleared.',
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRefreshJwt = async () => {
-    setBusy(true);
-    setFeedback(null);
-    try {
-      const res = await client.refresh();
-      if (res.token) setBearerToken(res.token);
-      await refreshSession();
-      setFeedback({ kind: 'ok', text: 'Session refreshed.' });
-    } catch (err) {
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Unable to refresh session.',
+        text: err instanceof Error ? err.message : 'Could not refresh.',
       });
     } finally {
       setBusy(false);
@@ -133,7 +81,7 @@ export function AuthModal() {
     } catch (err) {
       setFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to request link code.',
+        text: err instanceof Error ? err.message : 'Could not create link code.',
       });
     } finally {
       setBusy(false);
@@ -153,93 +101,81 @@ export function AuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       onClick={() => setAuthModalOpen(false)}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cardinal-modal-title"
-        className="w-full max-w-lg rounded-2xl cardinal-stage specular-edge shadow-2xl overflow-hidden"
+        className="w-full max-w-md rounded-2xl cardinal-stage specular-edge shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-silver-300/12 px-6 py-4">
           <h2 id="cardinal-modal-title" className="font-display text-lg font-semibold silver-sheen">
-            Cardinal Account
+            {isLoggedIn ? 'Account' : 'Sign In'}
           </h2>
           <button
             type="button"
-            aria-label="Close modal"
+            aria-label="Close"
             onClick={() => setAuthModalOpen(false)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-silver-400 hover:bg-navy-800 hover:text-silver-100 cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-silver-400 hover:bg-navy-800/70 hover:text-silver-100 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 space-y-5">
           {feedback && (
             <div
-              className={`rounded-lg border px-4 py-3 text-sm ${
+              className={`rounded-lg border px-4 py-2.5 text-sm ${
                 feedback.kind === 'ok'
-                  ? 'border-cobalt-400/30 bg-cobalt-500/10 text-silver-100'
-                  : 'border-red-400/30 bg-red-500/10 text-red-200'
+                  ? 'border-cobalt-400/30 bg-cobalt-500/12 text-silver-100'
+                  : 'border-red-400/30 bg-red-500/12 text-red-200'
               }`}
             >
               {feedback.text}
             </div>
           )}
 
-          {user ? (
+          {isLoggedIn && user ? (
             <div className="space-y-5">
-              {/* Signed-in identity details */}
-              <div className="rounded-lg border border-silver-300/12 bg-navy-950/80 p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-base font-semibold text-silver-100 truncate">
-                    {user.display_name || user.username || 'Authenticated Session'}
-                  </span>
-                  <span className="text-xs font-mono text-cobalt-400 shrink-0">
-                    {user.role || 'USER'}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-silver-400">
-                  {user.discord_id && (
-                    <span className="font-mono">Discord {user.discord_id}</span>
-                  )}
-                  {user.discord_id && user.account_id && <span aria-hidden="true">·</span>}
-                  {user.account_id ? (
-                    <span className="font-mono text-silver-200">Linked {user.account_id}</span>
-                  ) : (
-                    <span>In-game account not linked</span>
-                  )}
+              <div className="rounded-xl border border-silver-300/12 bg-navy-950/60 p-4 flex items-center gap-3.5">
+                <DiscordAvatar src={user.avatar} name={displayName} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-semibold text-silver-100 truncate">
+                    {displayName}
+                  </p>
+                  <p className="mt-0.5 text-xs text-silver-400 font-mono truncate">
+                    {user.account_id ? `Linked ${user.account_id}` : 'Game account not linked'}
+                  </p>
                 </div>
               </div>
 
-              {/* In-game account link request */}
               <div className="border-t border-silver-300/12 pt-4 space-y-3">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-silver-100">Link BombSquad Account</h3>
+                    <h3 className="text-sm font-semibold text-silver-100">Link Game Account</h3>
                     <p className="text-xs text-silver-400 mt-0.5">
-                      Generate a one-time code and enter it in BombSquad chat to bind your <span className="font-mono">a-XXX</span> ID.
+                      Get a code and type it in game chat.
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={handleGenerateLinkCode}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-cobalt-400/50 hover:bg-navy-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-gold-400/45 hover:bg-navy-800/70 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Link2 className="h-3.5 w-3.5" />
-                    Generate Code
+                    Get Code
                   </button>
                 </div>
 
                 {linkResult && (
-                  <div className="rounded-lg border border-cobalt-400/25 bg-navy-950 p-3.5 flex items-center justify-between gap-3">
+                  <div className="rounded-lg border border-cobalt-400/25 bg-navy-950/75 p-3.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs text-silver-400">Run in BombSquad chat:</p>
-                      <p className="mt-0.5 font-mono text-sm text-cobalt-400 truncate">
+                      <p className="text-xs text-silver-400">Type in chat:</p>
+                      <p className="mt-0.5 font-mono text-sm text-cobalt-300 truncate">
                         {linkResult.command}
                       </p>
                     </div>
@@ -248,23 +184,22 @@ export function AuthModal() {
                       onClick={handleCopyCommand}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-silver-200 border border-silver-300/15 hover:bg-navy-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 text-cobalt-400" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedLink ? <Check className="h-3.5 w-3.5 text-gold-300" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedLink ? 'Copied' : 'Copy'}
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Session Actions */}
               <div className="border-t border-silver-300/12 pt-4 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   disabled={busy || authLoading}
-                  onClick={handleRefreshJwt}
+                  onClick={handleRefreshSession}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-300 hover:text-white border border-silver-300/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Refresh Session
+                  Refresh
                 </button>
                 <button
                   type="button"
@@ -284,129 +219,18 @@ export function AuthModal() {
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Sign-in method selector */}
-              <div className="flex items-center gap-4 border-b border-silver-300/12 text-xs font-medium">
-                {(
-                  [
-                    { id: 'discord', label: 'Discord OAuth' },
-                    { id: 'credentials', label: 'Secret Login' },
-                    { id: 'token', label: 'Bearer / Master Token' },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setLoginMode(m.id);
-                      setFeedback(null);
-                    }}
-                    className={`pb-2.5 -mb-px border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                      loginMode === m.id
-                        ? 'border-cobalt-400 text-silver-100'
-                        : 'border-transparent text-silver-400 hover:text-silver-200'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              {loginMode === 'discord' && (
-                <div className="space-y-4">
-                  <p className="text-sm text-silver-300 leading-relaxed">
-                    Sign in through Cardinal&apos;s Discord OAuth flow. After authorizing, the server sets your <span className="font-mono text-xs text-silver-200">admin_session</span> cookie and redirects back to this portal.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleDiscordSignIn}
-                    className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    {busy ? 'Redirecting...' : 'Continue with Discord'}
-                  </button>
-                </div>
-              )}
-
-              {loginMode === 'credentials' && (
-                <form onSubmit={handleCredentialsLogin} className="space-y-3.5">
-                  <div>
-                    <label htmlFor="cardinal-secret" className="block text-xs font-medium text-silver-300">
-                      Secret Code (from mods_config.json)
-                    </label>
-                    <input
-                      id="cardinal-secret"
-                      type="password"
-                      value={secretCode}
-                      onChange={(e) => setSecretCode(e.target.value)}
-                      placeholder="Enter api.secret_code"
-                      className="mt-1.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 py-2 text-sm font-mono text-silver-100 placeholder:text-silver-500"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="cardinal-user" className="block text-xs font-medium text-silver-300">
-                        Username (optional)
-                      </label>
-                      <input
-                        id="cardinal-user"
-                        type="text"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-2 text-sm text-silver-100"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="cardinal-pass" className="block text-xs font-medium text-silver-300">
-                        Password (optional)
-                      </label>
-                      <input
-                        id="cardinal-pass"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-2 text-sm text-silver-100"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy || (!secretCode.trim() && !username.trim())}
-                    className="btn-cardinal-primary w-full px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
-                  >
-                    {busy ? 'Signing In...' : 'Sign In'}
-                  </button>
-                </form>
-              )}
-
-              {loginMode === 'token' && (
-                <form onSubmit={handleSaveToken} className="space-y-3.5">
-                  <div>
-                    <label htmlFor="cardinal-bearer" className="block text-xs font-medium text-silver-300">
-                      Master Token or HS256 JWT
-                    </label>
-                    <p className="mt-1 text-xs text-silver-400">
-                      Stored in <span className="font-mono">sessionStorage</span> only for this tab and sent as <span className="font-mono">Authorization: Bearer</span>.
-                    </p>
-                    <input
-                      id="cardinal-bearer"
-                      type="password"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="Paste master_token or JWT"
-                      className="mt-2 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 py-2 text-sm font-mono text-silver-100 placeholder:text-silver-500"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
-                  >
-                    <KeyRound className="h-4 w-4" />
-                    Apply Token
-                  </button>
-                </form>
-              )}
+              <p className="text-sm text-silver-300 leading-relaxed">
+                Sign in with Discord to manage your team and link your account.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleDiscordSignIn}
+                className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                <ExternalLink className="h-4 w-4" />
+                {busy ? 'Opening Discord...' : 'Continue with Discord'}
+              </button>
             </div>
           )}
         </div>

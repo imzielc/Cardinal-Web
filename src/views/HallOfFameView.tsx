@@ -47,18 +47,17 @@ export function HallOfFameView({
     >
       <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-cobalt-400">Cardinal Championship Archive</p>
-          <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
             Hall of Fame
           </h1>
-          <p className="mt-2 text-sm text-silver-400 max-w-xl leading-relaxed">
-            Official championship rosters, podium finishers, and MVP honors across completed Cardinal tournament seasons.
+          <p className="mt-1.5 text-sm text-silver-400">
+            Past season winners and podium teams.
           </p>
         </div>
         <button
           type="button"
           onClick={loadHallOfFame}
-          className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 text-xs font-medium text-silver-200 border border-silver-300/20 hover:border-cobalt-400/50 bg-navy-950/90 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 text-xs font-medium text-silver-200 border border-silver-300/20 hover:border-gold-400/50 bg-navy-950/75 backdrop-blur-md rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -71,8 +70,8 @@ export function HallOfFameView({
         <TableSkeleton rows={5} cols={4} />
       ) : entries.length === 0 ? (
         <EmptyState
-          title="No archived champions yet"
-          description="Completed tournament seasons and their winning rosters will appear here automatically."
+          title="No champions yet"
+          description="Past winners will show up here once a season finishes."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -86,7 +85,7 @@ export function HallOfFameView({
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 text-xs text-silver-400">
-                    <span className="font-semibold text-cobalt-400">{entry.season_name}</span>
+                    <span className="font-semibold text-gold-300">{entry.season_name}</span>
                     {entry.date && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -126,9 +125,9 @@ export function HallOfFameView({
                 <button
                   type="button"
                   onClick={() => onOpenSeason(entry.season_id)}
-                  className="inline-flex items-center gap-1 font-medium text-cobalt-400 hover:text-silver-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-medium text-cobalt-300 hover:text-gold-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Inspect Season
+                  View Season
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>

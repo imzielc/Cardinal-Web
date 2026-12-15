@@ -209,19 +209,18 @@ export function AdminView() {
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-7"
     >
-      {/* Header */}
       <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            Admin Console
+            Admin
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-silver-400">
-            <span className="inline-flex items-center gap-1.5 text-cobalt-400 font-medium">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-silver-400">
+            <span className="inline-flex items-center gap-1.5 text-gold-300 font-medium">
               <ShieldCheck className="h-4 w-4" />
-              {user?.role || 'ADMIN'}
+              {user?.role || 'Admin'}
             </span>
             <span aria-hidden="true">·</span>
-            <span>Season target controls &amp; linked account audit</span>
+            <span>Matches &amp; linked accounts</span>
           </div>
         </div>
 
@@ -262,11 +261,8 @@ export function AdminView() {
         <form onSubmit={handleRecordWin} className="cardinal-surface rounded-xl p-6 space-y-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-silver-100">
-              Record Match Winner
+              Set Match Winner
             </h2>
-            <p className="mt-1 text-xs text-silver-400 font-mono">
-              POST /v1/seasons/{selectedSeasonId || '{id}'}/matches/{matchKey || '{key}'}/win/{winnerIdx}
-            </p>
           </div>
 
           {matchFeedback && (
@@ -284,7 +280,7 @@ export function AdminView() {
           {matches.length > 0 && (
             <div>
               <label htmlFor="admin-match-select" className="block text-xs font-medium text-silver-300">
-                Select Season Match
+                Match
               </label>
               <select
                 id="admin-match-select"
@@ -292,10 +288,10 @@ export function AdminView() {
                 onChange={(e) => setMatchKey(e.target.value)}
                 className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 text-sm text-silver-100 focus:border-cobalt-400"
               >
-                <option value="">Choose a match or enter key below...</option>
+                <option value="">Pick a match...</option>
                 {matches.map((m) => (
                   <option key={m.key} value={m.key}>
-                    {m.key} — {m.team_a} vs {m.team_b} ({m.status})
+                    {m.key} - {m.team_a} vs {m.team_b} ({m.status})
                   </option>
                 ))}
               </select>
@@ -362,10 +358,10 @@ export function AdminView() {
         <form onSubmit={handleUpdateUuid} className="cardinal-surface rounded-xl p-6 space-y-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-silver-100">
-              Device UUID Flag Control
+              Device UUID
             </h2>
             <p className="mt-1 text-xs text-silver-400">
-              Manage tournament UUID verification (<span className="font-mono">uuid_silent_changes=2</span>, <span className="font-mono">48h</span> grace window).
+              Approve, set, or reset a player&apos;s device UUID.
             </p>
           </div>
 
@@ -512,13 +508,13 @@ export function AdminView() {
                         )}
                       </td>
                       <td className="py-3 px-3 font-mono text-xs text-cobalt-400 whitespace-nowrap">
-                        {row.account_id || '—'}
+                        {row.account_id || '-'}
                       </td>
                       <td className="py-3 px-3 text-silver-300">
-                        {row.in_game_name || '—'}
+                        {row.in_game_name || '-'}
                       </td>
                       <td className="py-3 px-3 font-mono text-xs text-silver-400 max-w-[200px] truncate">
-                        {row.uuid || '—'}
+                        {row.uuid || '-'}
                       </td>
                       <td className="py-3 pl-3 pr-5 text-right text-xs whitespace-nowrap">
                         {row.uuid_flagged ? (

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Link2, RefreshCw, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { pickDefaultSeasonId } from '../api/cardinal';
+import { DiscordAvatar } from '../components/CardinalEmblem';
 import { useCardinal } from '../context/CardinalContext';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
@@ -248,25 +249,24 @@ export function MyTeamView() {
         className="space-y-7"
       >
         <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8">
-          <p className="text-xs font-medium text-cobalt-400">Tournament Roster &amp; Waitlist</p>
-          <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            My Team &amp; Registration
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
+            My Team
           </h1>
-          <p className="mt-2 text-sm sm:text-base text-silver-400 max-w-2xl leading-relaxed">
-            Sign in with Discord or a valid Cardinal session token to create teams, invite teammates, accept invites, or manage your waitlist entry.
+          <p className="mt-1.5 text-sm text-silver-400">
+            Sign in with Discord to create a team or manage invites.
           </p>
         </div>
 
         <EmptyState
-          title="Sign in required"
-          description="Team management endpoints (/v1/me/team, /v1/me/waitlist, and roster actions) require an authenticated Cardinal session."
+          title="Sign in needed"
+          description="Sign in with Discord to view your team and waitlist."
           action={
             <button
               type="button"
               onClick={openAuthModal}
               className="btn-cardinal-primary px-5 py-2.5 text-sm font-medium text-white rounded-lg cursor-pointer"
             >
-              Sign In
+              Sign In with Discord
             </button>
           }
         />
@@ -278,6 +278,7 @@ export function MyTeamView() {
   const isCaptain = Boolean(
     team && user.discord_id && team.captain_id && team.captain_id === user.discord_id
   );
+  const displayName = user.display_name || user.discord_name || user.username || 'Player';
 
   return (
     <motion.section
@@ -286,27 +287,27 @@ export function MyTeamView() {
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-7"
     >
-      {/* Header */}
-      <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            My Team
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-silver-400">
-            <span className="text-silver-200 font-medium">
-              {user.display_name || user.username}
-            </span>
-            {user.account_id ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-xs text-cobalt-400">{user.account_id}</span>
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-amber-300">In-game account not linked</span>
-              </>
-            )}
+      <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <DiscordAvatar src={user.avatar} name={displayName} size="md" />
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight silver-sheen">
+              My Team
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-silver-400">
+              <span className="text-silver-200 font-medium">{displayName}</span>
+              {user.account_id ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-xs text-cobalt-300">{user.account_id}</span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-gold-300">Account not linked</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -361,10 +362,10 @@ export function MyTeamView() {
         <div className="cardinal-surface rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-silver-100">
-              Link your BombSquad account before tournament play
+              Link your game account
             </h2>
             <p className="text-xs text-silver-400">
-              Generate a link code and run <span className="font-mono text-silver-200">/link &lt;code&gt;</span> inside the Cardinal BombSquad lobby.
+              Get a code and type <span className="font-mono text-silver-200">/link &lt;code&gt;</span> in game chat.
             </p>
             {linkCode && (
               <div className="pt-2 flex items-center gap-3">
@@ -395,7 +396,7 @@ export function MyTeamView() {
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-cobalt-400/50 bg-navy-850 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Link2 className="h-3.5 w-3.5" />
-            Generate Link Code
+            Get Code
           </button>
         </div>
       )}
@@ -419,11 +420,11 @@ export function MyTeamView() {
                       )}
                     </h2>
                     <p className="mt-1 text-xs text-silver-400">
-                      Season {activeSeasonId || '—'} · Readiness requires{' '}
+                      Season {activeSeasonId || '-'} · Needs{' '}
                       <span className="font-mono text-silver-200">
                         {Math.max(1, team.mains.length - 1)}
                       </span>{' '}
-                      players with <span className="font-mono text-silver-200">/ready</span>
+                      /ready
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -567,10 +568,10 @@ export function MyTeamView() {
               >
                 <div>
                   <h2 className="font-display text-xl font-semibold text-silver-100">
-                    Register a New Team
+                    Create a Team
                   </h2>
                   <p className="mt-1 text-sm text-silver-400">
-                    You are not currently assigned to a team for the selected season. Create a team to become captain and invite players.
+                    Start a team for this season and invite teammates.
                   </p>
                 </div>
 
@@ -586,7 +587,7 @@ export function MyTeamView() {
                       value={teamName}
                       onChange={(e) => setTeamName(e.target.value)}
                       placeholder="Enter team name"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950/75 px-3.5 text-sm text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
                     />
                   </div>
                   <div>
@@ -600,7 +601,7 @@ export function MyTeamView() {
                       value={teamTag}
                       onChange={(e) => setTeamTag(e.target.value)}
                       placeholder="CRD"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm font-mono text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950/75 px-3.5 text-sm font-mono text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
                     />
                   </div>
                 </div>
@@ -609,7 +610,7 @@ export function MyTeamView() {
                   <button
                     type="submit"
                     disabled={actionBusy || !seasonId || !teamName.trim()}
-                    className="px-5 py-2.5 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                    className="btn-cardinal-primary px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg whitespace-nowrap cursor-pointer"
                   >
                     {actionBusy ? 'Creating...' : 'Create Team'}
                   </button>
@@ -618,19 +619,17 @@ export function MyTeamView() {
             )}
           </div>
 
-          {/* Secondary Column: Invitations & Waitlist */}
           <div className="space-y-6">
-            {/* Pending Team Invites */}
             <div className="cardinal-surface rounded-xl overflow-hidden">
               <div className="border-b border-silver-300/12 px-5 py-4">
                 <h2 className="font-display text-base font-semibold text-silver-100">
-                  Team Invitations
+                  Invites
                 </h2>
               </div>
               <div className="divide-y divide-silver-300/10">
                 {!myTeam || myTeam.invites.length === 0 ? (
                   <p className="px-5 py-6 text-sm text-silver-400">
-                    No pending team invitations.
+                    No invites right now.
                   </p>
                 ) : (
                   myTeam.invites.map((inv) => (
@@ -638,7 +637,7 @@ export function MyTeamView() {
                       <div>
                         <p className="font-medium text-silver-100">{inv.name}</p>
                         <p className="text-xs text-silver-400 mt-0.5">
-                          Season {inv.season_id || activeSeasonId || '—'}
+                          Season {inv.season_id || activeSeasonId || '-'}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -665,19 +664,17 @@ export function MyTeamView() {
               </div>
             </div>
 
-            {/* Waitlist Status */}
             <div className="cardinal-surface rounded-xl overflow-hidden">
               <div className="border-b border-silver-300/12 px-5 py-4">
                 <h2 className="font-display text-base font-semibold text-silver-100">
-                  Waitlist Status
+                  Waitlist
                 </h2>
               </div>
               <div className="px-5 py-5 space-y-3">
                 {myWaitlist?.on_waitlist ? (
                   <>
                     <p className="text-sm text-silver-200">
-                      You are currently on the free-agent waitlist
-                      {myWaitlist.season_id ? ` for ${myWaitlist.season_id}` : ''}.
+                      On waitlist{myWaitlist.season_id ? ` for Season ${myWaitlist.season_id}` : ''}.
                     </p>
                     <button
                       type="button"
@@ -690,7 +687,7 @@ export function MyTeamView() {
                   </>
                 ) : (
                   <p className="text-sm text-silver-400">
-                    You are not currently registered on a season waitlist.
+                    Not on a waitlist.
                   </p>
                 )}
               </div>
