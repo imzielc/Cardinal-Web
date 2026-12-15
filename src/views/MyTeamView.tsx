@@ -69,12 +69,12 @@ export function MyTeamView() {
       setMyTeam(
         teamRes.status === 'fulfilled'
           ? teamRes.value
-          : { team: null, invites: [], raw: {} }
+          : { active: false, has_team: false, team: null, invites: [], raw: {} }
       );
       setMyWaitlist(
         waitlistRes.status === 'fulfilled'
           ? waitlistRes.value
-          : { on_waitlist: false, raw: {} }
+          : { active: false, in_waitlist: false, on_waitlist: false, raw: {} }
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load team details.');
@@ -275,10 +275,15 @@ export function MyTeamView() {
   }
 
   const team = myTeam?.team ?? null;
+  const tournamentActive = Boolean(
+    (myTeam?.active ?? false) || (myWaitlist?.active ?? false)
+  );
   const isCaptain = Boolean(
     team && user.discord_id && team.captain_id && team.captain_id === user.discord_id
   );
   const displayName = user.display_name || user.discord_name || user.username || 'Player';
+  const avatarUrl = user.discord_avatar || user.avatar;
+  const isLinked = Boolean(user.linked);
 
   return (
     <motion.section
@@ -289,14 +294,14 @@ export function MyTeamView() {
     >
       <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
-          <DiscordAvatar src={user.avatar} name={displayName} size="md" />
+          <DiscordAvatar src={avatarUrl} name={displayName} size="md" />
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight silver-sheen">
               My Team
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-silver-400">
               <span className="text-silver-200 font-medium">{displayName}</span>
-              {user.linked || user.account_id ? (
+              {isLinked ? (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono text-xs text-cobalt-300">
@@ -306,7 +311,7 @@ export function MyTeamView() {
               ) : (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-gold-300">Account not linked</span>
+                  <span className="text-gold-300">BombSquad account not linked</span>
                 </>
               )}
             </div>
@@ -314,7 +319,7 @@ export function MyTeamView() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          {seasons.length > 0 && (
+          {tournamentActive && seasons.length > 0 && (
             <select
               aria-label="Season context"
               value={seasonId}
@@ -360,11 +365,11 @@ export function MyTeamView() {
       )}
 
       {/* Account Link Prompt if unlinked */}
-      {!(user.linked || user.account_id) && (
+      {!isLinked && (
         <div className="cardinal-surface rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-silver-100">
-              Link your game account
+              Link BombSquad Account
             </h2>
             <p className="text-xs text-silver-400">
               Get a code and type <span className="font-mono text-silver-200">/link &lt;code&gt;</span> in game chat.
@@ -407,6 +412,11 @@ export function MyTeamView() {
         <ErrorState message={error} onRetry={() => loadData(seasonId)} />
       ) : loading && !myTeam ? (
         <TableSkeleton rows={5} cols={4} />
+      ) : !tournamentActive ? (
+        <EmptyState
+          title="No active tournament right now"
+          description="Team registration and waitlists open when the next tournament season begins."
+        />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Primary Column: Active Team or Create Team */}

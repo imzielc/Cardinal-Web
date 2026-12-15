@@ -8,15 +8,21 @@ import type {
   MyTeamPayload,
   MyWaitlistPayload,
   PlacementEntry,
+  PlayerProfile,
+  PlayerTournamentHistory,
   RoundEntry,
+  SeasonOverviewPayload,
   SeasonSummary,
   SeasonsPayload,
+  ServerStatus,
   TeamMember,
   TeamRecord,
   TeamSummary,
   TierGrade,
   TierPlayer,
   TierSeasonData,
+  TierSeasonSummary,
+  TierSeasonsPayload,
   TournamentPlayerStat,
   WaitlistEntry,
   WhoAmI,
@@ -306,10 +312,21 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
   const best_tier = bestTierRaw ? normalizeTierGrade(bestTierRaw) : undefined;
   const calibrationGames = asOptNum(raw.calibration_games ?? raw.cal_games) ?? (tier === 'U' ? games : undefined);
 
+  const kills = asOptNum(raw.kills);
+  const deaths = asOptNum(raw.deaths);
+  const kd =
+    asOptNum(raw.kd ?? raw.kdr) ??
+    (kills !== undefined && deaths !== undefined
+      ? deaths > 0
+        ? Math.round((kills / deaths) * 100) / 100
+        : kills
+      : undefined);
+
   return {
     rank: asOptNum(raw.rank ?? raw.position) ?? (index !== undefined ? index + 1 : undefined),
     account_id: asStr(raw.account_id ?? raw.id ?? raw.pb_id, ''),
     name: asStr(raw.name ?? raw.display_name ?? raw.display_string ?? raw.player_name ?? raw.account_id, 'Unknown'),
+    tag: asOptStr(raw.tag),
     tier,
     best_tier,
     rating: Math.round(asNum(raw.rating ?? raw.elo ?? raw.mmr ?? raw.score, 0)),
@@ -319,10 +336,11 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
     losses,
     draws,
     win_rate: winRate,
+    kd,
     archetype: asOptStr(raw.archetype ?? raw.style ?? raw.playstyle),
     streak: asOptNum(raw.streak ?? raw.hot_streak ?? raw.win_streak),
-    kills: asOptNum(raw.kills),
-    deaths: asOptNum(raw.deaths),
+    kills,
+    deaths,
     punch_kos: asOptNum(raw.punch_kos),
     throw_kos: asOptNum(raw.throw_kos),
     multi_kills: asOptNum(raw.multi_kills),
@@ -337,80 +355,233 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
   };
 }
 
-export function getDefaultDiscordAvatar(discordId: string): string {
-  try {
-    const index = Number((BigInt(discordId) >> 22n) % 6n);
-    return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
-  } catch {
-    return 'https://cdn.discordapp.com/embed/avatars/0.png';
-  }
+function parseTeamsPayload(payload: unknown): TeamSummary[] {
+  const arr = pickArray(payload, ['teams', 'items', 'registrations']);
+  if (arr.length > 0) return arr.map((t) => normalizeTeam(t));
+  const obj = asObj(payload);
+  const entries = Object.entries(obj).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v));
+  return entries.map(([id, val]) => normalizeTeam(val, id));
 }
 
-export async function resolveDiscordAvatar(
-  discordId: string,
-  signal?: AbortSignal
-): Promise<string | undefined> {
-  const cleanId = discordId.trim();
-  if (!/^\d{15,22}$/.test(cleanId)) return undefined;
-
-  const cacheKey = `cardinal.discord_avatar.${cleanId}`;
-  try {
-    const cached = sessionStorage.getItem(cacheKey);
-    if (cached) return cached;
-  } catch {
-    // ignore storage access issues
+function parseRoundsPayload(payload: unknown): RoundEntry[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const arr = pickArray(payload, ['rounds', 'items']);
+  if (arr.length > 0) {
+    return arr.map((r, i) => {
+      const raw = asObj(r);
+      const matchesRaw = pickArray(raw, ['matches', 'games']);
+      return {
+        id: asStr(raw.id ?? raw.round_id ?? raw.name, `round-${i + 1}`),
+        name: asStr(raw.name ?? raw.title, `Round ${asStr(raw.number ?? i + 1)}`),
+        number: asOptNum(raw.number ?? raw.round_number) ?? i + 1,
+        stage: asOptStr(raw.stage ?? raw.bracket),
+        status: asOptStr(raw.status ?? raw.state),
+        match_count: asOptNum(raw.match_count) ?? (matchesRaw.length || undefined),
+        matches: matchesRaw.length ? matchesRaw.map((m, idx) => normalizeMatch(m, `${i}-${idx}`)) : undefined,
+        raw,
+      };
+    });
   }
 
-  const endpoints = [
-    async (): Promise<string | undefined> => {
-      const res = await fetch(`https://discordlookup.mesalytic.moe/v1/user/${cleanId}`, {
-        signal,
-      });
-      if (!res.ok) return undefined;
-      const data = asObj(await res.json());
-      const avatarObj = asObj(data.avatar);
-      const link = asOptStr(avatarObj.link);
-      if (link) return link;
-      const hash = asOptStr(avatarObj.id);
-      if (hash) {
-        const ext = hash.startsWith('a_') ? 'gif' : 'webp';
-        return `https://cdn.discordapp.com/avatars/${cleanId}/${hash}.${ext}?size=128`;
-      }
-      return undefined;
-    },
-    async (): Promise<string | undefined> => {
-      const res = await fetch(`https://japi.rest/discord/v1/user/${cleanId}`, { signal });
-      if (!res.ok) return undefined;
-      const data = asObj(asObj(await res.json()).data);
-      const avatarUrl = asOptStr(data.avatarURL);
-      if (avatarUrl) return avatarUrl;
-      const hash = asOptStr(data.avatar);
-      if (hash) {
-        const ext = hash.startsWith('a_') ? 'gif' : 'webp';
-        return `https://cdn.discordapp.com/avatars/${cleanId}/${hash}.${ext}?size=128`;
-      }
-      return undefined;
-    },
-  ];
+  const obj = asObj(payload);
+  const roundsObj = asObj(obj.rounds && typeof obj.rounds === 'object' && !Array.isArray(obj.rounds) ? obj.rounds : obj);
+  const result: RoundEntry[] = [];
 
-  for (const tryLookup of endpoints) {
-    if (signal?.aborted) return undefined;
-    try {
-      const url = await tryLookup();
-      if (url) {
-        try {
-          sessionStorage.setItem(cacheKey, url);
-        } catch {
-          // ignore
-        }
-        return url;
-      }
-    } catch {
-      // try next provider
+  for (const [bracketKey, bracketVal] of Object.entries(roundsObj)) {
+    if (!bracketVal || typeof bracketVal !== 'object' || Array.isArray(bracketVal)) continue;
+    const bObj = asObj(bracketVal);
+    if (bObj.matches && typeof bObj.matches === 'object') {
+      const matchEntries = Array.isArray(bObj.matches)
+        ? bObj.matches.map((m, idx) => normalizeMatch(m, `${bracketKey}-${idx}`))
+        : Object.entries(asObj(bObj.matches)).map(([mk, mv]) => normalizeMatch(mv, `${bracketKey}:${mk}`));
+      result.push({
+        id: bracketKey,
+        name: asStr(bObj.name, bracketKey),
+        number: asOptNum(bObj.number),
+        stage: asOptStr(bObj.stage ?? bObj.bracket),
+        status: asOptStr(bObj.status),
+        match_count: matchEntries.length,
+        matches: matchEntries,
+        raw: bObj,
+      });
+      continue;
+    }
+
+    const bracketLabel = bracketKey
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    for (const [roundKey, roundVal] of Object.entries(bObj)) {
+      if (!roundVal || typeof roundVal !== 'object' || Array.isArray(roundVal)) continue;
+      const rObj = asObj(roundVal);
+      if (!rObj.matches && rObj.number === undefined) continue;
+      const roundName = `${bracketLabel} · Round ${asStr(rObj.number ?? roundKey)}`;
+      const matchesObj = asObj(rObj.matches);
+      const parsedMatches = Array.isArray(rObj.matches)
+        ? rObj.matches.map((m, idx) => {
+            const nm = normalizeMatch(m, `${bracketKey}:${roundKey}:${idx + 1}`);
+            if (!nm.round) nm.round = roundName;
+            return nm;
+          })
+        : Object.entries(matchesObj).map(([mk, mv]) => {
+            const nm = normalizeMatch(mv, `${bracketKey}:${roundKey}:${mk}`);
+            if (!nm.round) nm.round = roundName;
+            return nm;
+          });
+
+      result.push({
+        id: `${bracketKey}-${roundKey}`,
+        name: roundName,
+        number: asOptNum(rObj.number) ?? asOptNum(roundKey),
+        stage: bracketKey,
+        status: asOptStr(rObj.status),
+        match_count: parsedMatches.length,
+        matches: parsedMatches,
+        raw: rObj,
+      });
     }
   }
 
-  return getDefaultDiscordAvatar(cleanId);
+  return result;
+}
+
+function parseGroupStagePayload(payload: unknown): GroupTable[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const tables: GroupTable[] = [];
+
+  const parseRows = (rowsRaw: unknown[]) =>
+    rowsRaw.map((row, idx) => {
+      const r = asObj(row);
+      const wins = asNum(r.wins ?? r.w, 0);
+      const losses = asNum(r.losses ?? r.l, 0);
+      const draws = asOptNum(r.draws ?? r.d);
+      return {
+        rank: asOptNum(r.rank ?? r.position ?? r.pos) ?? idx + 1,
+        team_id: asOptStr(r.team_id ?? r.id),
+        team_name: asStr(r.team_name ?? r.team ?? r.name, 'Team'),
+        played: asOptNum(r.played ?? r.matches ?? r.mp) ?? wins + losses + (draws ?? 0),
+        wins,
+        losses,
+        draws,
+        diff: asOptNum(r.diff ?? r.score_diff ?? r.pd),
+        points: asNum(r.points ?? r.pts ?? wins * 3, 0),
+        qualified: typeof r.qualified === 'boolean' ? r.qualified : undefined,
+      };
+    });
+
+  const groupsArr = pickArray(payload, ['groups', 'tables', 'standings']);
+  if (groupsArr.length > 0) {
+    const first = asObj(groupsArr[0]);
+    if (Array.isArray(first.standings) || Array.isArray(first.rows) || Array.isArray(first.teams)) {
+      for (let i = 0; i < groupsArr.length; i++) {
+        const g = asObj(groupsArr[i]);
+        const rowsRaw = pickArray(g, ['standings', 'rows', 'teams']);
+        tables.push({
+          name: asStr(g.name ?? g.group ?? g.id, `Group ${String.fromCharCode(65 + i)}`),
+          rows: parseRows(rowsRaw),
+        });
+      }
+    } else {
+      tables.push({
+        name: 'Group Standings',
+        rows: parseRows(groupsArr),
+      });
+    }
+    return tables;
+  }
+
+  const obj = asObj(payload);
+  const groupsObj = asObj(obj.groups ?? obj);
+  for (const [key, val] of Object.entries(groupsObj)) {
+    if (Array.isArray(val)) {
+      tables.push({ name: key, rows: parseRows(val) });
+    } else if (val && typeof val === 'object') {
+      const inner = pickArray(val, ['standings', 'rows', 'teams']);
+      if (inner.length > 0) {
+        tables.push({ name: asStr(asObj(val).name, key), rows: parseRows(inner) });
+      }
+    }
+  }
+  return tables;
+}
+
+function parsePlacementsPayload(payload: unknown): PlacementEntry[] {
+  const items = pickArray(payload, ['placements', 'standings', 'results', 'rankings']);
+  return items.map((item, idx) => {
+    const raw = asObj(item);
+    const members = Array.isArray(raw.members)
+      ? raw.members.map((m) => (typeof m === 'string' ? m : asStr(asObj(m).name ?? asObj(m).username, ''))).filter(Boolean)
+      : undefined;
+    return {
+      place: asOptNum(raw.place ?? raw.placement ?? raw.rank ?? raw.position) ?? idx + 1,
+      label: asOptStr(raw.label ?? raw.tier),
+      team_id: asOptStr(raw.team_id ?? raw.id),
+      team_name: asStr(raw.team_name ?? raw.team ?? raw.name, 'Team'),
+      members,
+      record: asOptStr(raw.record),
+      prize: asOptStr(raw.prize ?? raw.reward),
+      raw,
+    };
+  });
+}
+
+function parseStatsPayload(payload: unknown): TournamentPlayerStat[] {
+  if (!payload || typeof payload !== 'object') return [];
+  let items = pickArray(payload, ['stats', 'players', 'leaderboard', 'entries']);
+  if (items.length === 0 && !Array.isArray(payload)) {
+    const obj = asObj(payload);
+    items = Object.entries(obj)
+      .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
+      .map(([k, v]) => ({
+        player_id: k,
+        account_id: k.startsWith('a-') ? k : undefined,
+        ...asObj(v),
+      }));
+  }
+
+  return items.map((item, idx) => {
+    const raw = asObj(item);
+    const kills = asNum(raw.kills, 0);
+    const deaths = asNum(raw.deaths, 0);
+    const kd = asOptNum(raw.kd ?? raw.kdr) ?? (deaths > 0 ? Math.round((kills / deaths) * 100) / 100 : kills);
+    const playerId = asStr(raw.player_id ?? raw.account_id ?? raw.discord_id ?? raw.id, `p-${idx}`);
+    const accountId = asOptStr(raw.account_id ?? raw.pb_id) ?? (playerId.startsWith('a-') ? playerId : undefined);
+    return {
+      player_id: playerId,
+      account_id: accountId,
+      name: asStr(raw.name ?? raw.display_name ?? raw.player_name ?? accountId ?? playerId, 'Player'),
+      team: asOptStr(raw.team ?? raw.team_name),
+      kills,
+      deaths,
+      kd,
+      objectives: asNum(raw.objectives ?? raw.flags ?? raw.goals ?? raw.caps, 0),
+      multi_kills: asNum(raw.multi_kills ?? raw.multikills ?? raw.max_multi_kill, 0),
+      matches: asNum(raw.matches ?? raw.games ?? raw.matches_played, 0),
+      score: asNum(raw.score ?? raw.points, 0),
+      raw,
+    };
+  });
+}
+
+function parseWaitlistPayload(payload: unknown): WaitlistEntry[] {
+  const items = pickArray(payload, ['waitlist', 'players', 'entries', 'items']);
+  return items.map((item) => {
+    if (typeof item === 'string') {
+      return { discord_id: item, name: item, raw: {} };
+    }
+    const raw = asObj(item);
+    const discordId = asStr(raw.discord_id ?? raw.captain_discord_id ?? raw.user_id ?? raw.id, '');
+    const invitedCount = Array.isArray(raw.invited_member_ids) ? raw.invited_member_ids.length : 0;
+    return {
+      discord_id: discordId,
+      account_id: asOptStr(raw.account_id),
+      name: asStr(raw.name ?? raw.display_name ?? raw.username ?? raw.team_name ?? discordId, 'Player'),
+      joined_at: formatTimestamp(raw.joined_at ?? raw.created_at ?? raw.timestamp ?? raw.added_at),
+      note: asOptStr(raw.note ?? raw.message) ?? (invitedCount > 0 ? `${invitedCount} invited` : undefined),
+      tier: asOptStr(raw.tier),
+      raw,
+    };
+  });
 }
 
 export interface CardinalClientConfig {
@@ -504,10 +675,21 @@ export class CardinalClient {
     return parsed as T;
   }
 
-  // --- Health & Auth ---
+  // --- Health, Status & Auth ---
 
   async health(): Promise<HealthResponse> {
     return this.request<HealthResponse>('/v1/health');
+  }
+
+  async getServerStatus(): Promise<ServerStatus> {
+    const raw = asObj(await this.request<unknown>('/v1/server/status'));
+    return {
+      online: Boolean(raw.online ?? true),
+      active_tournament: asStr(raw.active_tournament, ''),
+      tiers_enabled: Boolean(raw.tiers_enabled ?? true),
+      active_tier_season: asStr(raw.active_tier_season, ''),
+      ranked_players: asNum(raw.ranked_players, 0),
+    };
   }
 
   async whoami(): Promise<WhoAmI> {
@@ -539,15 +721,15 @@ export class CardinalClient {
     const accountId = asOptStr(user.account_id ?? raw.account_id ?? user.linked_account);
 
     const rawAvatar = asOptStr(
-      raw.avatar_url ?? user.avatar_url ?? raw.discord_avatar ?? user.discord_avatar ?? raw.avatar ?? user.avatar
+      raw.discord_avatar ?? user.discord_avatar ?? raw.avatar_url ?? user.avatar_url ?? raw.avatar ?? user.avatar
     );
-    let avatar: string | undefined;
+    let discordAvatar: string | null = null;
     if (rawAvatar) {
       if (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://')) {
-        avatar = rawAvatar;
+        discordAvatar = rawAvatar;
       } else if (discordId) {
         const ext = rawAvatar.startsWith('a_') ? 'gif' : 'webp';
-        avatar = `https://cdn.discordapp.com/avatars/${encodeURIComponent(discordId)}/${encodeURIComponent(rawAvatar)}.${ext}?size=128`;
+        discordAvatar = `https://cdn.discordapp.com/avatars/${encodeURIComponent(discordId)}/${encodeURIComponent(rawAvatar)}.${ext}?size=128`;
       }
     }
 
@@ -558,9 +740,10 @@ export class CardinalClient {
       linked: typeof raw.linked === 'boolean' ? raw.linked : Boolean(accountId),
       discord_id: discordId ?? null,
       discord_name: discordName ?? null,
+      discord_avatar: discordAvatar,
       username: asOptStr(user.username ?? raw.username ?? discordName ?? user.name),
       display_name: asOptStr(user.display_name ?? user.global_name ?? discordName ?? user.username ?? raw.username),
-      avatar,
+      avatar: discordAvatar,
       account_id: accountId ?? null,
       expires_at: asOptNum(raw.expires_at),
       authority,
@@ -723,13 +906,37 @@ export class CardinalClient {
     });
   }
 
+  async getSeasonOverview(seasonId: string): Promise<SeasonOverviewPayload> {
+    const payload = asObj(await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/overview`));
+    const seasonRaw = asObj(payload.season ?? payload);
+    const season = normalizeSeason(seasonRaw, seasonId);
+    const teams = parseTeamsPayload(payload.teams ?? []);
+    const rounds = parseRoundsPayload(payload.rounds);
+    const matches = rounds.flatMap((r) => r.matches ?? []);
+    const group_stage = payload.group_stage ? parseGroupStagePayload(payload.group_stage) : [];
+    const placementsSource =
+      Array.isArray(payload.placements) && payload.placements.length > 0
+        ? payload.placements
+        : seasonRaw.placements ?? [];
+    const placements = parsePlacementsPayload(placementsSource);
+    const stats = parseStatsPayload(payload.stats);
+    const waitlist = parseWaitlistPayload(payload.waitlist ?? []);
+
+    return {
+      season,
+      teams,
+      rounds,
+      matches,
+      group_stage,
+      placements,
+      stats,
+      waitlist,
+    };
+  }
+
   async getSeasonTeams(seasonId: string): Promise<TeamSummary[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/teams`);
-    const arr = pickArray(payload, ['teams', 'items', 'registrations']);
-    if (arr.length > 0) return arr.map((t) => normalizeTeam(t));
-    const obj = asObj(payload);
-    const entries = Object.entries(obj).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v));
-    return entries.map(([id, val]) => normalizeTeam(val, id));
+    return parseTeamsPayload(payload);
   }
 
   async getTeamDetail(seasonId: string, teamId: string): Promise<TeamSummary> {
@@ -759,85 +966,7 @@ export class CardinalClient {
 
   async getSeasonRounds(seasonId: string): Promise<RoundEntry[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/rounds`);
-    const arr = pickArray(payload, ['rounds', 'items']);
-    if (arr.length > 0) {
-      return arr.map((r, i) => {
-        const raw = asObj(r);
-        const matchesRaw = pickArray(raw, ['matches', 'games']);
-        return {
-          id: asStr(raw.id ?? raw.round_id ?? raw.name, `round-${i + 1}`),
-          name: asStr(raw.name ?? raw.title, `Round ${asStr(raw.number ?? i + 1)}`),
-          number: asOptNum(raw.number ?? raw.round_number) ?? i + 1,
-          stage: asOptStr(raw.stage ?? raw.bracket),
-          status: asOptStr(raw.status ?? raw.state),
-          match_count: asOptNum(raw.match_count) ?? (matchesRaw.length || undefined),
-          matches: matchesRaw.length ? matchesRaw.map((m, idx) => normalizeMatch(m, `${i}-${idx}`)) : undefined,
-          raw,
-        };
-      });
-    }
-
-    const obj = asObj(payload);
-    const roundsObj = asObj(obj.rounds && typeof obj.rounds === 'object' ? obj.rounds : obj);
-    const result: RoundEntry[] = [];
-
-    for (const [bracketKey, bracketVal] of Object.entries(roundsObj)) {
-      if (!bracketVal || typeof bracketVal !== 'object' || Array.isArray(bracketVal)) continue;
-      const bObj = asObj(bracketVal);
-      // Case A: bracketVal is directly a round object with .matches
-      if (bObj.matches && typeof bObj.matches === 'object') {
-        const matchEntries = Array.isArray(bObj.matches)
-          ? bObj.matches.map((m, idx) => normalizeMatch(m, `${bracketKey}-${idx}`))
-          : Object.entries(asObj(bObj.matches)).map(([mk, mv]) => normalizeMatch(mv, `${bracketKey}:${mk}`));
-        result.push({
-          id: bracketKey,
-          name: asStr(bObj.name, bracketKey),
-          number: asOptNum(bObj.number),
-          stage: asOptStr(bObj.stage ?? bObj.bracket),
-          status: asOptStr(bObj.status),
-          match_count: matchEntries.length,
-          matches: matchEntries,
-          raw: bObj,
-        });
-        continue;
-      }
-
-      // Case B: nested rounds.<bracket>.<roundNumber>.matches (Cardinal DOUBLE_ELIMINATION / SINGLE_ELIMINATION)
-      const bracketLabel = bracketKey
-        .split('-')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
-      for (const [roundKey, roundVal] of Object.entries(bObj)) {
-        if (!roundVal || typeof roundVal !== 'object' || Array.isArray(roundVal)) continue;
-        const rObj = asObj(roundVal);
-        const roundName = `${bracketLabel} · Round ${asStr(rObj.number ?? roundKey)}`;
-        const matchesObj = asObj(rObj.matches);
-        const parsedMatches = Array.isArray(rObj.matches)
-          ? rObj.matches.map((m, idx) => {
-              const nm = normalizeMatch(m, `${bracketKey}:${roundKey}:${idx + 1}`);
-              if (!nm.round) nm.round = roundName;
-              return nm;
-            })
-          : Object.entries(matchesObj).map(([mk, mv]) => {
-              const nm = normalizeMatch(mv, `${bracketKey}:${roundKey}:${mk}`);
-              if (!nm.round) nm.round = roundName;
-              return nm;
-            });
-
-        result.push({
-          id: `${bracketKey}-${roundKey}`,
-          name: roundName,
-          number: asOptNum(rObj.number) ?? asOptNum(roundKey),
-          stage: bracketKey,
-          status: asOptStr(rObj.status),
-          match_count: parsedMatches.length,
-          matches: parsedMatches,
-          raw: rObj,
-        });
-      }
-    }
-
-    return result;
+    return parseRoundsPayload(payload);
   }
 
   async getSeasonMatches(seasonId: string): Promise<MatchEntry[]> {
@@ -852,7 +981,6 @@ export class CardinalClient {
       if (direct.length > 0) return direct;
     } catch (err) {
       if (!isNotFoundError(err)) {
-        // Still try extracting bracket matches from /rounds before propagating non-404 errors
         const rounds = await this.getSeasonRounds(seasonId).catch(() => []);
         const fallbackMatches = rounds.flatMap((r) => r.matches ?? []);
         if (fallbackMatches.length > 0) return fallbackMatches;
@@ -860,7 +988,6 @@ export class CardinalClient {
       }
     }
 
-    // Fallback: extract matches embedded inside /rounds (used by Cardinal bracket storage)
     try {
       const rounds = await this.getSeasonRounds(seasonId);
       return rounds.flatMap((r) => r.matches ?? []);
@@ -872,153 +999,109 @@ export class CardinalClient {
 
   async getGroupStage(seasonId: string): Promise<GroupTable[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/group-stage`);
-    const tables: GroupTable[] = [];
-
-    const parseRows = (rowsRaw: unknown[]) =>
-      rowsRaw.map((row, idx) => {
-        const r = asObj(row);
-        const wins = asNum(r.wins ?? r.w, 0);
-        const losses = asNum(r.losses ?? r.l, 0);
-        const draws = asOptNum(r.draws ?? r.d);
-        return {
-          rank: asOptNum(r.rank ?? r.position ?? r.pos) ?? idx + 1,
-          team_id: asOptStr(r.team_id ?? r.id),
-          team_name: asStr(r.team_name ?? r.team ?? r.name, 'Team'),
-          played: asOptNum(r.played ?? r.matches ?? r.mp) ?? wins + losses + (draws ?? 0),
-          wins,
-          losses,
-          draws,
-          diff: asOptNum(r.diff ?? r.score_diff ?? r.pd),
-          points: asNum(r.points ?? r.pts ?? wins * 3, 0),
-          qualified: typeof r.qualified === 'boolean' ? r.qualified : undefined,
-        };
-      });
-
-    const groupsArr = pickArray(payload, ['groups', 'tables', 'standings']);
-    if (groupsArr.length > 0) {
-      // Could be array of groups OR flat standings array
-      const first = asObj(groupsArr[0]);
-      if (Array.isArray(first.standings) || Array.isArray(first.rows) || Array.isArray(first.teams)) {
-        for (let i = 0; i < groupsArr.length; i++) {
-          const g = asObj(groupsArr[i]);
-          const rowsRaw = pickArray(g, ['standings', 'rows', 'teams']);
-          tables.push({
-            name: asStr(g.name ?? g.group ?? g.id, `Group ${String.fromCharCode(65 + i)}`),
-            rows: parseRows(rowsRaw),
-          });
-        }
-      } else {
-        tables.push({
-          name: 'Group Standings',
-          rows: parseRows(groupsArr),
-        });
-      }
-      return tables;
-    }
-
-    const obj = asObj(payload);
-    const groupsObj = asObj(obj.groups ?? obj);
-    for (const [key, val] of Object.entries(groupsObj)) {
-      if (Array.isArray(val)) {
-        tables.push({ name: key, rows: parseRows(val) });
-      } else if (val && typeof val === 'object') {
-        const inner = pickArray(val, ['standings', 'rows', 'teams']);
-        if (inner.length > 0) {
-          tables.push({ name: asStr(asObj(val).name, key), rows: parseRows(inner) });
-        }
-      }
-    }
-    return tables;
+    return parseGroupStagePayload(payload);
   }
 
   async getPlacements(seasonId: string): Promise<PlacementEntry[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/placements`);
-    const items = pickArray(payload, ['placements', 'standings', 'results', 'rankings']);
-    return items.map((item, idx) => {
-      const raw = asObj(item);
-      const members = Array.isArray(raw.members)
-        ? raw.members.map((m) => (typeof m === 'string' ? m : asStr(asObj(m).name ?? asObj(m).username, ''))).filter(Boolean)
-        : undefined;
-      return {
-        place: asOptNum(raw.place ?? raw.placement ?? raw.rank ?? raw.position) ?? idx + 1,
-        label: asOptStr(raw.label ?? raw.tier),
-        team_id: asOptStr(raw.team_id ?? raw.id),
-        team_name: asStr(raw.team_name ?? raw.team ?? raw.name, 'Team'),
-        members,
-        record: asOptStr(raw.record),
-        prize: asOptStr(raw.prize ?? raw.reward),
-        raw,
-      };
-    });
+    return parsePlacementsPayload(payload);
   }
 
   async getSeasonStats(seasonId: string): Promise<TournamentPlayerStat[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/stats`);
-    let items = pickArray(payload, ['stats', 'players', 'leaderboard', 'entries']);
-    if (items.length === 0 && payload && typeof payload === 'object' && !Array.isArray(payload)) {
-      const obj = asObj(payload);
-      items = Object.entries(obj)
-        .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
-        .map(([k, v]) => ({ player_id: k, ...asObj(v) }));
-    }
-
-    return items.map((item, idx) => {
-      const raw = asObj(item);
-      const kills = asNum(raw.kills, 0);
-      const deaths = asNum(raw.deaths, 0);
-      const kd = asOptNum(raw.kd ?? raw.kdr) ?? (deaths > 0 ? Math.round((kills / deaths) * 100) / 100 : kills);
-      return {
-        player_id: asStr(raw.player_id ?? raw.account_id ?? raw.discord_id ?? raw.id, `p-${idx}`),
-        account_id: asOptStr(raw.account_id ?? raw.pb_id),
-        name: asStr(raw.name ?? raw.display_name ?? raw.player_name ?? raw.account_id, 'Player'),
-        team: asOptStr(raw.team ?? raw.team_name),
-        kills,
-        deaths,
-        kd,
-        objectives: asNum(raw.objectives ?? raw.flags ?? raw.goals ?? raw.caps, 0),
-        multi_kills: asNum(raw.multi_kills ?? raw.multikills ?? raw.max_multi_kill, 0),
-        matches: asNum(raw.matches ?? raw.games ?? raw.matches_played, 0),
-        score: asNum(raw.score ?? raw.points, 0),
-        raw,
-      };
-    });
+    return parseStatsPayload(payload);
   }
 
   async getSeasonWaitlist(seasonId: string): Promise<WaitlistEntry[]> {
     const payload = await this.request<unknown>(`/v1/seasons/${encodeURIComponent(seasonId)}/waitlist`);
-    const items = pickArray(payload, ['waitlist', 'players', 'entries', 'items']);
-    return items.map((item) => {
-      if (typeof item === 'string') {
-        return { discord_id: item, name: item, raw: {} };
-      }
-      const raw = asObj(item);
-      const discordId = asStr(raw.discord_id ?? raw.captain_discord_id ?? raw.user_id ?? raw.id, '');
-      const invitedCount = Array.isArray(raw.invited_member_ids) ? raw.invited_member_ids.length : 0;
-      return {
-        discord_id: discordId,
-        account_id: asOptStr(raw.account_id),
-        name: asStr(raw.name ?? raw.display_name ?? raw.username ?? raw.team_name ?? discordId, 'Player'),
-        joined_at: formatTimestamp(raw.joined_at ?? raw.created_at ?? raw.timestamp ?? raw.added_at),
-        note: asOptStr(raw.note ?? raw.message) ?? (invitedCount > 0 ? `${invitedCount} invited` : undefined),
-        tier: asOptStr(raw.tier),
-        raw,
-      };
-    });
+    return parseWaitlistPayload(payload);
   }
 
-  // --- Tiers (Casual / Public) ---
+  // --- Tiers (Casual / Public) & Unified Players ---
 
-  async getTiers(limit = 100): Promise<TierSeasonData> {
-    const payload = await this.request<unknown>('/v1/tiers', { query: { limit } });
+  async getTierSeasons(): Promise<TierSeasonsPayload> {
+    const payload = asObj(await this.request<unknown>('/v1/tiers/seasons'));
+    const activeSeason = asStr(payload.active_season, '');
+    const items = pickArray(payload, ['seasons', 'items']);
+    const seasons: TierSeasonSummary[] = items
+      .map((item) => {
+        const raw = asObj(item);
+        const id = asStr(raw.season_id ?? raw.id, '');
+        return {
+          season_id: id,
+          started_at: formatTimestamp(raw.started_at),
+          ends_at: formatTimestamp(raw.ends_at),
+          player_count: asOptNum(raw.player_count ?? raw.total_players),
+          is_active: typeof raw.is_active === 'boolean' ? raw.is_active : id === activeSeason,
+        };
+      })
+      .filter((s) => s.season_id !== '');
+
+    return {
+      active_season: activeSeason,
+      seasons,
+    };
+  }
+
+  async getTiers(
+    options:
+      | number
+      | {
+          limit?: number;
+          tier?: TierGrade | 'ALL';
+          search?: string;
+          seasonId?: string;
+          activeSeasonId?: string;
+        } = 100
+  ): Promise<TierSeasonData> {
+    const opts = typeof options === 'number' ? { limit: options } : options;
+    const limit = opts.limit ?? 100;
+    const tier = opts.tier && opts.tier !== 'ALL' ? opts.tier : undefined;
+    const search = opts.search?.trim() || undefined;
+    const isPastSeason = Boolean(
+      opts.seasonId && opts.activeSeasonId && opts.seasonId !== opts.activeSeasonId
+    );
+
+    const payload = isPastSeason
+      ? await this.request<unknown>(`/v1/tiers/seasons/${encodeURIComponent(opts.seasonId!)}`)
+      : await this.request<unknown>('/v1/tiers', {
+          query: {
+            limit,
+            tier,
+            search,
+          },
+        });
+
     const obj = asObj(payload);
-    const items = pickArray(payload, ['leaderboard', 'players', 'tiers', 'entries', 'items']);
+    const items = pickArray(payload, ['players', 'leaderboard', 'tiers', 'entries', 'items']);
+    let players = items.map((item, idx) => normalizeTierPlayer(item, idx));
+
+    if (isPastSeason) {
+      if (tier) {
+        players = players.filter((p) => p.tier === tier);
+      }
+      if (search) {
+        const q = search.toLowerCase();
+        players = players.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.account_id.toLowerCase().includes(q) ||
+            (p.archetype ?? '').toLowerCase().includes(q)
+        );
+      }
+      if (limit > 0) {
+        players = players.slice(0, limit);
+      }
+    }
+
     return {
       season_id: asOptStr(obj.season_id ?? obj.id ?? asObj(obj.season).id),
       season_name: asOptStr(obj.season_name ?? obj.name ?? asObj(obj.season).name),
       starts_at: formatTimestamp(obj.starts_at ?? obj.started_at ?? asObj(obj.season).starts_at),
       ends_at: formatTimestamp(obj.ends_at ?? obj.rollover_at ?? asObj(obj.season).ends_at),
+      enabled: typeof obj.enabled === 'boolean' ? obj.enabled : undefined,
       total_players: asOptNum(obj.total ?? obj.total_players ?? obj.count) ?? items.length,
-      players: items.map((item, idx) => normalizeTierPlayer(item, idx)),
+      players,
       raw: obj,
     };
   }
@@ -1034,6 +1117,45 @@ export class CardinalClient {
     return normalized;
   }
 
+  async getPlayerProfile(accountId: string): Promise<PlayerProfile> {
+    const cleanId = accountId.trim();
+    const raw = asObj(await this.request<unknown>(`/v1/players/${encodeURIComponent(cleanId)}`));
+    const tierObj = raw.tier && typeof raw.tier === 'object' ? normalizeTierPlayer(raw.tier) : null;
+    const tournamentsRaw = Array.isArray(raw.tournaments) ? raw.tournaments : [];
+    const tournaments: PlayerTournamentHistory[] = tournamentsRaw.map((entry) => {
+      const t = asObj(entry);
+      const s = t.stats && typeof t.stats === 'object' ? asObj(t.stats) : null;
+      return {
+        season_id: asStr(t.season_id ?? t.id, ''),
+        stage: asOptStr(t.stage),
+        type: asOptStr(t.type),
+        mode: asOptStr(t.mode),
+        team: asOptStr(t.team) ?? null,
+        placement: asOptNum(t.placement ?? t.place ?? t.rank) ?? null,
+        stats: s
+          ? {
+              name: asOptStr(s.name),
+              score: asOptNum(s.score),
+              kills: asOptNum(s.kills),
+              deaths: asOptNum(s.deaths),
+              games: asOptNum(s.games),
+              rank: asOptNum(s.rank),
+            }
+          : null,
+      };
+    });
+
+    return {
+      account_id: asStr(raw.account_id, cleanId),
+      name: asStr(raw.name ?? tierObj?.name, cleanId),
+      tag: asOptStr(raw.tag ?? tierObj?.tag),
+      tier_season: asOptStr(raw.tier_season) ?? null,
+      tier: tierObj,
+      tournaments,
+      raw,
+    };
+  }
+
   // --- Authenticated Team & Waitlist Management ---
 
   async getMyTeam(seasonId?: string): Promise<MyTeamPayload> {
@@ -1041,12 +1163,23 @@ export class CardinalClient {
       query: seasonId ? { season_id: seasonId } : undefined,
     });
     const obj = asObj(payload);
+    const rawSeasonId = asOptStr(obj.season_id ?? (obj.team ? asObj(obj.team).season_id : undefined));
+    const active =
+      typeof obj.active === 'boolean'
+        ? obj.active
+        : Boolean(rawSeasonId && rawSeasonId !== '0');
     const teamRaw = obj.team ?? (obj.id || obj.team_id || obj.name ? obj : null);
+    const team = teamRaw && typeof teamRaw === 'object' ? normalizeTeam(teamRaw) : null;
     const invitesRaw = pickArray(obj, ['invites', 'pending_invites']);
+    const hasTeam =
+      typeof obj.has_team === 'boolean' ? obj.has_team : Boolean(team);
+
     return {
-      team: teamRaw && typeof teamRaw === 'object' ? normalizeTeam(teamRaw) : null,
+      active,
+      has_team: hasTeam,
+      team,
       invites: invitesRaw.map((inv) => normalizeTeam(inv)),
-      season_id: asOptStr(obj.season_id ?? (teamRaw ? asObj(teamRaw).season_id : undefined)),
+      season_id: active && rawSeasonId && rawSeasonId !== '0' ? rawSeasonId : undefined,
       raw: obj,
     };
   }
@@ -1056,16 +1189,23 @@ export class CardinalClient {
       query: seasonId ? { season_id: seasonId } : undefined,
     });
     const obj = asObj(payload);
+    const rawSeasonId = asOptStr(obj.season_id ?? asObj(obj.entry).season_id);
+    const active =
+      typeof obj.active === 'boolean'
+        ? obj.active
+        : Boolean(rawSeasonId && rawSeasonId !== '0');
     const entriesRaw = pickArray(payload, ['waitlist', 'entries', 'seasons']);
-    const onWaitlist =
-      typeof obj.on_waitlist === 'boolean'
-        ? obj.on_waitlist
-        : typeof obj.in_waitlist === 'boolean'
-          ? obj.in_waitlist
-          : Boolean(obj.entry ?? obj.season_id ?? entriesRaw.length > 0);
+    const inWaitlist =
+      typeof obj.in_waitlist === 'boolean'
+        ? obj.in_waitlist
+        : typeof obj.on_waitlist === 'boolean'
+          ? obj.on_waitlist
+          : Boolean(obj.entry ?? entriesRaw.length > 0);
     return {
-      on_waitlist: onWaitlist,
-      season_id: asOptStr(obj.season_id ?? asObj(obj.entry).season_id),
+      active,
+      in_waitlist: inWaitlist,
+      on_waitlist: inWaitlist,
+      season_id: active && rawSeasonId && rawSeasonId !== '0' ? rawSeasonId : undefined,
       entry: obj.entry && typeof obj.entry === 'object'
         ? {
             discord_id: asStr(asObj(obj.entry).discord_id, ''),

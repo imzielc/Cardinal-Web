@@ -37,9 +37,10 @@ export function AuthModal() {
   }, [authModalOpen, setAuthModalOpen]);
 
   const isLoggedIn = Boolean(user?.logged_in);
-  const isLinked = Boolean(user?.linked || user?.account_id);
+  const isLinked = Boolean(user?.linked);
   const displayName =
     user?.display_name || user?.discord_name || user?.username || 'Player';
+  const avatarUrl = user?.discord_avatar || user?.avatar;
 
   const handleDiscordSignIn = async () => {
     setBusy(true);
@@ -153,7 +154,7 @@ export function AuthModal() {
           {isLoggedIn && user ? (
             <div className="space-y-5">
               <div className="rounded-xl border border-silver-300/12 bg-navy-950/60 p-4 flex items-center gap-3.5">
-                <DiscordAvatar src={user.avatar} name={displayName} size="md" />
+                <DiscordAvatar src={avatarUrl} name={displayName} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-semibold text-silver-100 truncate">
                     {displayName}
@@ -162,8 +163,8 @@ export function AuthModal() {
                     {isLinked
                       ? user.account_id
                         ? `Linked ${user.account_id}`
-                        : 'Game account linked'
-                      : 'Game account not linked'}
+                        : 'BombSquad account linked'
+                      : 'BombSquad account not linked'}
                   </p>
                 </div>
               </div>
@@ -172,7 +173,7 @@ export function AuthModal() {
                 <div className="border-t border-silver-300/12 pt-4 space-y-3">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <h3 className="text-sm font-semibold text-silver-100">Link Game Account</h3>
+                      <h3 className="text-sm font-semibold text-silver-100">Link BombSquad Account</h3>
                       <p className="text-xs text-silver-400 mt-0.5">
                         Get a code and type it in game chat.
                       </p>

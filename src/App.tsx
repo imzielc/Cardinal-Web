@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { type NavSection, TopBar } from './components/TopBar';
 import { CardinalProvider, useCardinal } from './context/CardinalContext';
 import { AdminView } from './views/AdminView';
@@ -94,6 +95,7 @@ function CardinalShell() {
       </footer>
 
       <AuthModal />
+      <PlayerProfileModal />
     </div>
   );
 }

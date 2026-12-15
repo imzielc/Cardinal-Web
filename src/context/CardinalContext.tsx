@@ -3,13 +3,17 @@ import {
   CardinalApiError,
   CardinalClient,
   isNetworkError,
-  resolveDiscordAvatar,
 } from '../api/cardinal';
-import type { HealthResponse, WhoAmI } from '../types/cardinal';
+import type { HealthResponse, ServerStatus, TierPlayer, WhoAmI } from '../types/cardinal';
 
 export const CARDINAL_API_URL = 'https://api.thecardinal.dpdns.org';
 
 const BEARER_STORAGE_KEY = 'cardinal.bearer_token';
+
+export interface PlayerProfileRequest {
+  accountId: string;
+  preview?: TierPlayer | null;
+}
 
 interface CardinalContextValue {
   apiUrl: string;
@@ -19,15 +23,20 @@ interface CardinalContextValue {
   health: HealthResponse | null;
   healthError: string | null;
   checkingHealth: boolean;
+  serverStatus: ServerStatus | null;
   user: WhoAmI | null;
   authLoading: boolean;
   authError: string | null;
   checkConnection: () => Promise<HealthResponse>;
+  refreshServerStatus: () => Promise<void>;
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
   openAuthModal: () => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  playerProfileRequest: PlayerProfileRequest | null;
+  openPlayerProfile: (accountId: string, preview?: TierPlayer | null) => void;
+  closePlayerProfile: () => void;
 }
 
 const CardinalContext = createContext<CardinalContextValue | null>(null);
@@ -45,11 +54,13 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
+  const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
 
   const [user, setUser] = useState<WhoAmI | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [playerProfileRequest, setPlayerProfileRequest] = useState<PlayerProfileRequest | null>(null);
 
   const setBearerToken = useCallback((token: string) => {
     const cleaned = token.trim();
@@ -89,26 +100,21 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
     }
   }, [client]);
 
+  const refreshServerStatus = useCallback(async () => {
+    try {
+      const status = await client.getServerStatus();
+      setServerStatus(status);
+    } catch {
+      setServerStatus(null);
+    }
+  }, [client]);
+
   const refreshSession = useCallback(async () => {
     setAuthLoading(true);
     setAuthError(null);
     try {
       const me = await client.whoami();
-      if (!me.logged_in) {
-        setUser(null);
-        return;
-      }
-      if (!me.avatar && me.discord_id) {
-        try {
-          const cached = sessionStorage.getItem(`cardinal.discord_avatar.${me.discord_id}`);
-          if (cached) {
-            me.avatar = cached;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      setUser(me);
+      setUser(me.logged_in ? me : null);
     } catch (err) {
       setUser(null);
       if (!(err instanceof CardinalApiError && (err.status === 401 || err.status === 403))) {
@@ -118,30 +124,6 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       setAuthLoading(false);
     }
   }, [client]);
-
-  useEffect(() => {
-    if (!user?.logged_in || user.avatar || !user.discord_id) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 5000);
-
-    void resolveDiscordAvatar(user.discord_id, controller.signal)
-      .then((resolvedUrl) => {
-        if (!resolvedUrl || controller.signal.aborted) return;
-        setUser((prev) =>
-          prev && prev.discord_id === user.discord_id && !prev.avatar
-            ? { ...prev, avatar: resolvedUrl }
-            : prev
-        );
-      })
-      .finally(() => {
-        window.clearTimeout(timeout);
-      });
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [user?.logged_in, user?.avatar, user?.discord_id]);
 
   const logout = useCallback(async () => {
     try {
@@ -156,10 +138,21 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void checkConnection().catch(() => undefined);
+    void refreshServerStatus();
     void refreshSession();
-  }, [bearerToken, checkConnection, refreshSession]);
+  }, [bearerToken, checkConnection, refreshServerStatus, refreshSession]);
 
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
+
+  const openPlayerProfile = useCallback((accountId: string, preview?: TierPlayer | null) => {
+    const cleaned = accountId.trim();
+    if (!cleaned || cleaned === '***') return;
+    setPlayerProfileRequest({ accountId: cleaned, preview: preview ?? null });
+  }, []);
+
+  const closePlayerProfile = useCallback(() => {
+    setPlayerProfileRequest(null);
+  }, []);
 
   const value = useMemo<CardinalContextValue>(
     () => ({
@@ -170,15 +163,20 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       health,
       healthError,
       checkingHealth,
+      serverStatus,
       user,
       authLoading,
       authError,
       checkConnection,
+      refreshServerStatus,
       refreshSession,
       logout,
       openAuthModal,
       authModalOpen,
       setAuthModalOpen,
+      playerProfileRequest,
+      openPlayerProfile,
+      closePlayerProfile,
     }),
     [
       bearerToken,
@@ -187,14 +185,19 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       health,
       healthError,
       checkingHealth,
+      serverStatus,
       user,
       authLoading,
       authError,
       checkConnection,
+      refreshServerStatus,
       refreshSession,
       logout,
       openAuthModal,
       authModalOpen,
+      playerProfileRequest,
+      openPlayerProfile,
+      closePlayerProfile,
     ]
   );
 

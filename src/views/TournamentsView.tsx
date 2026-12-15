@@ -35,7 +35,7 @@ export function TournamentsView({
 }: {
   initialSeasonId?: string;
 }) {
-  const { client } = useCardinal();
+  const { client, openPlayerProfile } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [activeSeasonId, setActiveSeasonId] = useState<string>('');
@@ -114,7 +114,7 @@ export function TournamentsView({
     void loadSeasons();
   }, [loadSeasons]);
 
-  useEffect(() => {
+  const loadSeasonOverview = useCallback(async () => {
     if (
       !client.isConfigured ||
       !selectedSeasonId ||
@@ -122,137 +122,6 @@ export function TournamentsView({
       selectedSeasonId === 'active'
     ) {
       setSeasonDetail(null);
-      return;
-    }
-    let cancelled = false;
-    client
-      .getSeason(selectedSeasonId)
-      .then((detail) => {
-        if (!cancelled) setSeasonDetail(detail);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          const fallback = seasons.find((s) => s.id === selectedSeasonId) ?? null;
-          setSeasonDetail(fallback);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, selectedSeasonId, seasons]);
-
-  const loadTabData = useCallback(async () => {
-    if (
-      !client.isConfigured ||
-      !selectedSeasonId ||
-      selectedSeasonId === 'seasons' ||
-      selectedSeasonId === 'active'
-    ) {
-      return;
-    }
-    setTabLoading(true);
-    setTabError(null);
-    try {
-      if (activeTab === 'matches') {
-        const [roundsResult, matchesResult] = await Promise.allSettled([
-          client.getSeasonRounds(selectedSeasonId),
-          client.getSeasonMatches(selectedSeasonId),
-        ]);
-
-        const roundsFailedNon404 =
-          roundsResult.status === 'rejected' && !isNotFoundError(roundsResult.reason);
-        const matchesFailedNon404 =
-          matchesResult.status === 'rejected' && !isNotFoundError(matchesResult.reason);
-
-        const nextRounds = roundsResult.status === 'fulfilled' ? roundsResult.value : [];
-        let nextMatches = matchesResult.status === 'fulfilled' ? matchesResult.value : [];
-        if (nextMatches.length === 0 && nextRounds.length > 0) {
-          nextMatches = nextRounds.flatMap((r) => r.matches ?? []);
-        }
-
-        setRounds(nextRounds);
-        setMatches(nextMatches);
-
-        if (roundsFailedNon404 && matchesFailedNon404) {
-          const reason = matchesResult.reason;
-          setTabError(
-            reason instanceof Error ? reason.message : 'Unable to load season matches.'
-          );
-        }
-      } else if (activeTab === 'group-stage') {
-        const [res] = await Promise.allSettled([client.getGroupStage(selectedSeasonId)]);
-        if (res.status === 'fulfilled') {
-          setGroups(res.value);
-        } else if (isNotFoundError(res.reason)) {
-          setGroups([]);
-        } else {
-          setGroups([]);
-          setTabError(
-            res.reason instanceof Error ? res.reason.message : 'Unable to load group stage.'
-          );
-        }
-      } else if (activeTab === 'teams') {
-        const [res] = await Promise.allSettled([client.getSeasonTeams(selectedSeasonId)]);
-        if (res.status === 'fulfilled') {
-          setTeams(res.value);
-        } else if (isNotFoundError(res.reason)) {
-          setTeams([]);
-        } else {
-          setTeams([]);
-          setTabError(
-            res.reason instanceof Error ? res.reason.message : 'Unable to load teams.'
-          );
-        }
-      } else if (activeTab === 'placements') {
-        const [res] = await Promise.allSettled([client.getPlacements(selectedSeasonId)]);
-        if (res.status === 'fulfilled') {
-          setPlacements(res.value);
-        } else if (isNotFoundError(res.reason)) {
-          setPlacements([]);
-        } else {
-          setPlacements([]);
-          setTabError(
-            res.reason instanceof Error ? res.reason.message : 'Unable to load placements.'
-          );
-        }
-      } else if (activeTab === 'stats') {
-        const [res] = await Promise.allSettled([client.getSeasonStats(selectedSeasonId)]);
-        if (res.status === 'fulfilled') {
-          setStats(res.value);
-        } else if (isNotFoundError(res.reason)) {
-          setStats([]);
-        } else {
-          setStats([]);
-          setTabError(
-            res.reason instanceof Error ? res.reason.message : 'Unable to load player stats.'
-          );
-        }
-      } else if (activeTab === 'waitlist') {
-        const [res] = await Promise.allSettled([client.getSeasonWaitlist(selectedSeasonId)]);
-        if (res.status === 'fulfilled') {
-          setWaitlist(res.value);
-        } else if (isNotFoundError(res.reason)) {
-          setWaitlist([]);
-        } else {
-          setWaitlist([]);
-          setTabError(
-            res.reason instanceof Error ? res.reason.message : 'Unable to load waitlist.'
-          );
-        }
-      }
-    } finally {
-      setTabLoading(false);
-    }
-  }, [client, selectedSeasonId, activeTab]);
-
-  useEffect(() => {
-    setSearchQuery('');
-    setRoundFilter('all');
-    setSelectedTeamId(null);
-    if (selectedSeasonId && selectedSeasonId !== 'seasons' && selectedSeasonId !== 'active') {
-      void loadTabData();
-    } else {
-      setTabError(null);
       setRounds([]);
       setMatches([]);
       setGroups([]);
@@ -260,12 +129,59 @@ export function TournamentsView({
       setPlacements([]);
       setStats([]);
       setWaitlist([]);
+      return;
     }
-  }, [selectedSeasonId, activeTab, loadTabData]);
+
+    const fallbackSeason = seasons.find((s) => s.id === selectedSeasonId) ?? null;
+    if (fallbackSeason) {
+      setSeasonDetail(fallbackSeason);
+    }
+
+    setTabLoading(true);
+    setTabError(null);
+    try {
+      const overview = await client.getSeasonOverview(selectedSeasonId);
+      setSeasonDetail(overview.season);
+      setRounds(overview.rounds);
+      setMatches(overview.matches);
+      setGroups(overview.group_stage);
+      setTeams(overview.teams);
+      setPlacements(overview.placements);
+      setStats(overview.stats);
+      setWaitlist(overview.waitlist);
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        setSeasonDetail(fallbackSeason);
+        setRounds([]);
+        setMatches([]);
+        setGroups([]);
+        setTeams([]);
+        setPlacements([]);
+        setStats([]);
+        setWaitlist([]);
+      } else {
+        setTabError(
+          err instanceof Error ? err.message : 'Unable to load season overview.'
+        );
+      }
+    } finally {
+      setTabLoading(false);
+    }
+  }, [client, selectedSeasonId, seasons]);
+
+  useEffect(() => {
+    setSearchQuery('');
+    setRoundFilter('all');
+    setSelectedTeamId(null);
+    void loadSeasonOverview();
+  }, [loadSeasonOverview]);
 
   const openTeamDetail = async (teamId: string) => {
     if (!selectedSeasonId) return;
     setSelectedTeamId(teamId);
+    const cachedTeam = teams.find((t) => t.id === teamId) ?? null;
+    setTeamDetail(cachedTeam);
+    setTeamRecord(null);
     setTeamDetailLoading(true);
     setTeamDetailError(null);
     try {
@@ -275,9 +191,7 @@ export function TournamentsView({
       ]);
       if (detailRes.status === 'fulfilled') {
         setTeamDetail(detailRes.value);
-      } else if (isNotFoundError(detailRes.reason)) {
-        setTeamDetail(null);
-      } else {
+      } else if (!cachedTeam && !isNotFoundError(detailRes.reason)) {
         setTeamDetailError(
           detailRes.reason instanceof Error
             ? detailRes.reason.message
@@ -351,10 +265,10 @@ export function TournamentsView({
     const topKd = [...stats].sort((a, b) => b.kd - a.kd)[0];
     const topObj = [...stats].sort((a, b) => b.objectives - a.objectives)[0];
     return [
-      { label: 'Score Leader', player: topScore.name, value: String(topScore.score) },
-      { label: 'Most Kills', player: topKills.name, value: String(topKills.kills) },
-      { label: 'Highest K/D', player: topKd.name, value: topKd.kd.toFixed(2) },
-      { label: 'Top Objectives', player: topObj.name, value: String(topObj.objectives) },
+      { label: 'Score Leader', player: topScore.name, accountId: topScore.account_id, value: String(topScore.score) },
+      { label: 'Most Kills', player: topKills.name, accountId: topKills.account_id, value: String(topKills.kills) },
+      { label: 'Highest K/D', player: topKd.name, accountId: topKd.account_id, value: topKd.kd.toFixed(2) },
+      { label: 'Top Objectives', player: topObj.name, accountId: topObj.account_id, value: String(topObj.objectives) },
     ];
   }, [stats]);
 
@@ -442,7 +356,7 @@ export function TournamentsView({
               aria-label="Refresh"
               onClick={() => {
                 void loadSeasons();
-                void loadTabData();
+                void loadSeasonOverview();
               }}
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md text-silver-300 hover:border-gold-400/50 hover:text-white transition-colors shrink-0 cursor-pointer"
             >
@@ -571,7 +485,7 @@ export function TournamentsView({
           </div>
 
           {tabError ? (
-            <ErrorState message={tabError} onRetry={loadTabData} />
+            <ErrorState message={tabError} onRetry={loadSeasonOverview} />
           ) : tabLoading ? (
             <TableSkeleton rows={6} cols={5} />
           ) : (
@@ -864,9 +778,36 @@ export function TournamentsView({
                                 )}
                               </td>
                               <td className="py-3.5 px-3 text-silver-300">
-                                {team.mains.length > 0
-                                  ? team.mains.map((m) => m.name).join(' · ')
-                                  : '-'}
+                                {team.mains.length > 0 ? (
+                                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                    {team.mains.map((m, mIdx) => {
+                                      const clickable = Boolean(m.account_id && m.account_id !== '***');
+                                      return (
+                                        <span key={`${m.discord_id ?? m.name}-${mIdx}`} className="inline-flex items-center gap-1.5">
+                                          {clickable ? (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                openPlayerProfile(m.account_id!);
+                                              }}
+                                              className="hover:text-cobalt-300 underline-offset-2 hover:underline cursor-pointer"
+                                            >
+                                              {m.name}
+                                            </button>
+                                          ) : (
+                                            <span>{m.name}</span>
+                                          )}
+                                          {mIdx < team.mains.length - 1 && (
+                                            <span aria-hidden="true" className="text-silver-500">·</span>
+                                          )}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  '-'
+                                )}
                               </td>
                               <td className="py-3.5 px-3 text-right font-mono tabular-nums text-silver-400 whitespace-nowrap">
                                 {team.bench.length}
@@ -987,7 +928,15 @@ export function TournamentsView({
                     {statLeaders && (
                       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         {statLeaders.map((leader) => (
-                          <div key={leader.label} className="cardinal-surface rounded-xl px-5 py-4">
+                          <button
+                            key={leader.label}
+                            type="button"
+                            disabled={!leader.accountId}
+                            onClick={() => leader.accountId && openPlayerProfile(leader.accountId)}
+                            className={`cardinal-surface rounded-xl px-5 py-4 text-left ${
+                              leader.accountId ? 'cardinal-interactive cursor-pointer' : ''
+                            }`}
+                          >
                             <p className="text-xs text-silver-400">{leader.label}</p>
                             <p className="mt-1.5 font-mono tabular-nums text-2xl font-semibold cobalt-silver-sheen">
                               {leader.value}
@@ -995,7 +944,7 @@ export function TournamentsView({
                             <p className="mt-1 text-xs font-medium text-silver-200 truncate">
                               {leader.player}
                             </p>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -1034,38 +983,52 @@ export function TournamentsView({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-silver-300/10 text-sm">
-                            {sortedStats.map((s, idx) => (
-                              <tr key={s.player_id} className="hover:bg-navy-850/70">
-                                <td className="py-3 pl-5 pr-2 font-mono tabular-nums text-xs text-silver-500">
-                                  {idx + 1}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <div className="font-medium text-silver-100">{s.name}</div>
-                                  {s.account_id && (
-                                    <div className="font-mono text-xs text-silver-500">{s.account_id}</div>
-                                  )}
-                                </td>
-                                <td className="py-3 px-3 text-silver-300">{s.team ?? '-'}</td>
-                                <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-100">
-                                  {s.kills}
-                                </td>
-                                <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-200">
-                                  {s.kd.toFixed(2)}
-                                </td>
-                                <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-300">
-                                  {s.objectives}
-                                </td>
-                                <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-300">
-                                  {s.multi_kills}
-                                </td>
-                                <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-400">
-                                  {s.matches}
-                                </td>
-                                <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums font-semibold text-cobalt-400">
-                                  {s.score}
-                                </td>
-                              </tr>
-                            ))}
+                            {sortedStats.map((s, idx) => {
+                              const profileId =
+                                s.account_id && s.account_id !== '***'
+                                  ? s.account_id
+                                  : s.player_id.startsWith('a-')
+                                    ? s.player_id
+                                    : undefined;
+                              return (
+                                <tr
+                                  key={s.player_id}
+                                  onClick={() => profileId && openPlayerProfile(profileId)}
+                                  className={`hover:bg-navy-850/70 transition-colors ${
+                                    profileId ? 'cursor-pointer' : ''
+                                  }`}
+                                >
+                                  <td className="py-3 pl-5 pr-2 font-mono tabular-nums text-xs text-silver-500">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="py-3 px-3">
+                                    <div className="font-medium text-silver-100">{s.name}</div>
+                                    {profileId && (
+                                      <div className="font-mono text-xs text-silver-500">{profileId}</div>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-3 text-silver-300">{s.team ?? '-'}</td>
+                                  <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-100">
+                                    {s.kills}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-200">
+                                    {s.kd.toFixed(2)}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-300">
+                                    {s.objectives}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-300">
+                                    {s.multi_kills}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono tabular-nums text-silver-400">
+                                    {s.matches}
+                                  </td>
+                                  <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums font-semibold text-cobalt-400">
+                                    {s.score}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1183,21 +1146,32 @@ export function TournamentsView({
                     {teamDetail.mains.length === 0 ? (
                       <p className="py-3 text-sm text-silver-400">No players listed.</p>
                     ) : (
-                      teamDetail.mains.map((m, i) => (
-                        <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                          <div className="min-w-0">
-                            <span className="font-medium text-silver-100">{m.name}</span>
-                            {m.account_id && (
-                              <span className="ml-2 font-mono text-xs text-silver-500">
-                                {m.account_id}
-                              </span>
-                            )}
+                      teamDetail.mains.map((m, i) => {
+                        const validAccount = m.account_id && m.account_id !== '***' ? m.account_id : undefined;
+                        return (
+                          <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                            <div className="min-w-0">
+                              {validAccount ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPlayerProfile(validAccount)}
+                                  className="font-medium text-silver-100 hover:text-cobalt-300 transition-colors cursor-pointer text-left"
+                                >
+                                  {m.name}
+                                  <span className="ml-2 font-mono text-xs text-silver-500">
+                                    {validAccount}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="font-medium text-silver-100">{m.name}</span>
+                              )}
+                            </div>
+                            <span className="text-xs text-silver-400 shrink-0">
+                              {m.role === 'captain' ? 'Captain' : 'Main'}
+                            </span>
                           </div>
-                          <span className="text-xs text-silver-400 shrink-0">
-                            {m.role === 'captain' ? 'Captain' : 'Main'}
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -1208,12 +1182,25 @@ export function TournamentsView({
                       Bench ({teamDetail.bench.length})
                     </h3>
                     <div className="divide-y divide-silver-300/10 border-y border-silver-300/10">
-                      {teamDetail.bench.map((m, i) => (
-                        <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                          <span className="text-silver-200">{m.name}</span>
-                          <span className="text-xs text-silver-500">Bench</span>
-                        </div>
-                      ))}
+                      {teamDetail.bench.map((m, i) => {
+                        const validAccount = m.account_id && m.account_id !== '***' ? m.account_id : undefined;
+                        return (
+                          <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                            {validAccount ? (
+                              <button
+                                type="button"
+                                onClick={() => openPlayerProfile(validAccount)}
+                                className="text-silver-200 hover:text-cobalt-300 transition-colors cursor-pointer text-left"
+                              >
+                                {m.name}
+                              </button>
+                            ) : (
+                              <span className="text-silver-200">{m.name}</span>
+                            )}
+                            <span className="text-xs text-silver-500">Bench</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

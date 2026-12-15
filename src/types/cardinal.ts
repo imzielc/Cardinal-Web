@@ -26,6 +26,14 @@ export interface HealthResponse {
   [key: string]: unknown;
 }
 
+export interface ServerStatus {
+  online: boolean;
+  active_tournament: string;
+  tiers_enabled: boolean;
+  active_tier_season: string;
+  ranked_players: number;
+}
+
 export interface WhoAmI {
   logged_in: boolean;
   authenticated: boolean;
@@ -33,9 +41,10 @@ export interface WhoAmI {
   linked?: boolean;
   discord_id?: string | null;
   discord_name?: string | null;
+  discord_avatar?: string | null;
   username?: string;
   display_name?: string;
-  avatar?: string;
+  avatar?: string | null;
   account_id?: string | null;
   expires_at?: number;
   authority?: number;
@@ -194,10 +203,22 @@ export interface WaitlistEntry {
   raw: Record<string, unknown>;
 }
 
+export interface SeasonOverviewPayload {
+  season: SeasonSummary;
+  teams: TeamSummary[];
+  rounds: RoundEntry[];
+  matches: MatchEntry[];
+  group_stage: GroupTable[];
+  placements: PlacementEntry[];
+  stats: TournamentPlayerStat[];
+  waitlist: WaitlistEntry[];
+}
+
 export interface TierPlayer {
   rank?: number;
   account_id: string;
   name: string;
+  tag?: string;
   tier: TierGrade;
   best_tier?: TierGrade;
   rating: number;
@@ -207,6 +228,7 @@ export interface TierPlayer {
   losses?: number;
   draws?: number;
   win_rate?: number;
+  kd?: number;
   archetype?: PlayerArchetype;
   streak?: number;
   kills?: number;
@@ -229,8 +251,49 @@ export interface TierSeasonData {
   season_name?: string;
   starts_at?: string;
   ends_at?: string;
+  enabled?: boolean;
   total_players?: number;
   players: TierPlayer[];
+  raw: Record<string, unknown>;
+}
+
+export interface TierSeasonSummary {
+  season_id: string;
+  started_at?: string;
+  ends_at?: string;
+  player_count?: number;
+  is_active: boolean;
+}
+
+export interface TierSeasonsPayload {
+  active_season: string;
+  seasons: TierSeasonSummary[];
+}
+
+export interface PlayerTournamentHistory {
+  season_id: string;
+  stage?: string;
+  type?: string;
+  mode?: string;
+  team?: string | null;
+  placement?: number | null;
+  stats?: {
+    name?: string;
+    score?: number;
+    kills?: number;
+    deaths?: number;
+    games?: number;
+    rank?: number;
+  } | null;
+}
+
+export interface PlayerProfile {
+  account_id: string;
+  name: string;
+  tag?: string;
+  tier_season?: string | null;
+  tier: TierPlayer | null;
+  tournaments: PlayerTournamentHistory[];
   raw: Record<string, unknown>;
 }
 
@@ -260,6 +323,8 @@ export interface AdminLinkRecord {
 }
 
 export interface MyTeamPayload {
+  active: boolean;
+  has_team: boolean;
   team: TeamSummary | null;
   invites: TeamSummary[];
   season_id?: string;
@@ -267,6 +332,8 @@ export interface MyTeamPayload {
 }
 
 export interface MyWaitlistPayload {
+  active: boolean;
+  in_waitlist: boolean;
   on_waitlist: boolean;
   season_id?: string;
   entry?: WaitlistEntry | null;

@@ -19,7 +19,7 @@ export function TopBar({
   active: NavSection;
   onNavigate: (section: NavSection) => void;
 }) {
-  const { user, openAuthModal } = useCardinal();
+  const { user, serverStatus, openAuthModal } = useCardinal();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isLoggedIn = Boolean(user?.logged_in);
@@ -30,20 +30,49 @@ export function TopBar({
 
   const displayName =
     user?.display_name || user?.discord_name || user?.username || 'Account';
+  const avatarUrl = user?.discord_avatar || user?.avatar;
 
   return (
     <header className="sticky top-0 z-30 border-b border-silver-300/15 bg-[#040711]/72 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        <button
-          type="button"
-          onClick={() => onNavigate('tournaments')}
-          className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <CardinalLogo size="sm" />
-          <span className="font-display text-lg font-semibold tracking-tight silver-sheen">
-            Cardinal
-          </span>
-        </button>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-4 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('tournaments')}
+            className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <CardinalLogo size="sm" />
+            <span className="font-display text-lg font-semibold tracking-tight silver-sheen">
+              Cardinal
+            </span>
+          </button>
+
+          {serverStatus && (
+            <span
+              title={
+                serverStatus.online
+                  ? `Server online · ${serverStatus.ranked_players} ranked players`
+                  : 'Server offline'
+              }
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-silver-400 border-l border-silver-300/15 pl-3 whitespace-nowrap"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  serverStatus.online
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                    : 'bg-red-400'
+                }`}
+              />
+              <span>{serverStatus.online ? 'Server Online' : 'Offline'}</span>
+              {serverStatus.online && serverStatus.active_tournament && (
+                <span className="text-gold-300 font-mono">
+                  · S{serverStatus.active_tournament}
+                </span>
+              )}
+            </span>
+          )}
+        </div>
 
         <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
           {navItems.map((item) => {
@@ -83,7 +112,7 @@ export function TopBar({
           >
             {isLoggedIn && user ? (
               <>
-                <DiscordAvatar src={user.avatar} name={displayName} size="sm" />
+                <DiscordAvatar src={avatarUrl} name={displayName} size="sm" />
                 <span className="truncate">{displayName}</span>
               </>
             ) : (
