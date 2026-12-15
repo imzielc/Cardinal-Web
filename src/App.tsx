@@ -11,7 +11,7 @@ import { TournamentsView } from './views/TournamentsView';
 function CardinalShell() {
   const [section, setSection] = useState<NavSection>('tournaments');
   const [selectedSeasonFromArchive, setSelectedSeasonFromArchive] = useState<string | undefined>(undefined);
-  const { apiUrl, openAuthModal } = useCardinal();
+  const { user, openAuthModal } = useCardinal();
 
   const handleOpenSeason = (seasonId: string) => {
     setSelectedSeasonFromArchive(seasonId);
@@ -24,10 +24,7 @@ function CardinalShell() {
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {section === 'tournaments' && (
-          <TournamentsView
-            initialSeasonId={selectedSeasonFromArchive}
-            onNavigate={setSection}
-          />
+          <TournamentsView initialSeasonId={selectedSeasonFromArchive} />
         )}
         {section === 'tiers' && <TiersView />}
         {section === 'hall-of-fame' && <HallOfFameView onOpenSeason={handleOpenSeason} />}
@@ -65,7 +62,7 @@ function CardinalShell() {
               onClick={openAuthModal}
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
-              {apiUrl ? 'Server Settings' : 'Connect API'}
+              {user ? 'Account' : 'Sign In'}
             </button>
           </div>
         </div>

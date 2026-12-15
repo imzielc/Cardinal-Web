@@ -19,14 +19,12 @@ export function TopBar({
   active: NavSection;
   onNavigate: (section: NavSection) => void;
 }) {
-  const { user, apiUrl, openAuthModal } = useCardinal();
+  const { user, openAuthModal } = useCardinal();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const actionLabel = user
     ? user.display_name || user.username || user.role || 'Account'
-    : apiUrl
-      ? 'Sign In'
-      : 'Connect API';
+    : 'Sign In';
 
   return (
     <header className="sticky top-0 z-30 border-b border-silver-300/14 bg-[#050914]/88 backdrop-blur-md">

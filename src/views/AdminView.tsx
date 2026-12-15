@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
-import { DisconnectedState, EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
+import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type { AdminLinkRecord, MatchEntry, SeasonSummary } from '../types/cardinal';
 
 export function AdminView() {
-  const { client, apiUrl, user, openAuthModal } = useCardinal();
+  const { client, user, openAuthModal } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
@@ -52,13 +52,13 @@ export function AdminView() {
   }, [client, isAdmin]);
 
   useEffect(() => {
-    if (apiUrl && isAdmin) {
+    if (isAdmin) {
       void loadAdminData();
     } else {
       setLinks([]);
       setMatches([]);
     }
-  }, [apiUrl, isAdmin, loadAdminData]);
+  }, [isAdmin, loadAdminData]);
 
   useEffect(() => {
     if (!client.isConfigured || !isAdmin || !selectedSeasonId) {
@@ -147,33 +147,6 @@ export function AdminView() {
       setUuidBusy(false);
     }
   };
-
-  if (!apiUrl) {
-    return (
-      <motion.section
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="space-y-7"
-      >
-        <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8">
-          <p className="text-xs font-medium text-cobalt-400">Authority ≥ ADMIN · require_admin</p>
-          <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            Admin Console
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-silver-400 max-w-2xl leading-relaxed">
-            Audit linked Discord and Ballistica accounts, override tournament match results, and manage player device UUID flags.
-          </p>
-        </div>
-
-        <DisconnectedState
-          title="Connect to access Cardinal Admin"
-          description="Connect your Cardinal API server and authenticate with an ADMIN/LEADER/HOST session or Master Token."
-          onConnect={openAuthModal}
-        />
-      </motion.section>
-    );
-  }
 
   if (!isAdmin) {
     return (
@@ -479,7 +452,7 @@ export function AdminView() {
         </div>
 
         {linksError ? (
-          <ErrorState message={linksError} onRetry={loadAdminData} onOpenSettings={openAuthModal} />
+          <ErrorState message={linksError} onRetry={loadAdminData} />
         ) : linksLoading && links.length === 0 ? (
           <TableSkeleton rows={6} cols={5} />
         ) : filteredLinks.length === 0 ? (

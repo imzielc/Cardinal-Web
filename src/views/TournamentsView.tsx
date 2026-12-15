@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, ChevronRight, LayoutGrid, List, RefreshCw, Search, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
-import { CardinalLandingStage } from '../components/CardinalLandingStage';
-import { TrophyCrest } from '../components/CardinalEmblem';
+import { CardinalCompassArtwork, TrophyCrest } from '../components/CardinalEmblem';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
-import type { NavSection } from '../components/TopBar';
 import type {
   GroupTable,
   MatchEntry,
@@ -33,12 +31,10 @@ type StatSortKey = 'score' | 'kills' | 'kd' | 'objectives' | 'multi_kills' | 'ma
 
 export function TournamentsView({
   initialSeasonId,
-  onNavigate,
 }: {
   initialSeasonId?: string;
-  onNavigate: (section: NavSection) => void;
 }) {
-  const { client, apiUrl, openAuthModal } = useCardinal();
+  const { client } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [selectedSeasonId, setSelectedSeasonId] = useState<string>(initialSeasonId ?? '');
@@ -98,13 +94,8 @@ export function TournamentsView({
   }, [client]);
 
   useEffect(() => {
-    if (apiUrl) {
-      void loadSeasons();
-    } else {
-      setSeasons([]);
-      setSeasonDetail(null);
-    }
-  }, [apiUrl, loadSeasons]);
+    void loadSeasons();
+  }, [loadSeasons]);
 
   useEffect(() => {
     if (!client.isConfigured || !selectedSeasonId) {
@@ -162,10 +153,10 @@ export function TournamentsView({
     setSearchQuery('');
     setRoundFilter('all');
     setSelectedTeamId(null);
-    if (apiUrl && selectedSeasonId) {
+    if (selectedSeasonId) {
       void loadTabData();
     }
-  }, [apiUrl, selectedSeasonId, activeTab, loadTabData]);
+  }, [selectedSeasonId, activeTab, loadTabData]);
 
   const openTeamDetail = async (teamId: string) => {
     if (!selectedSeasonId) return;
@@ -262,10 +253,6 @@ export function TournamentsView({
     );
   };
 
-  if (!apiUrl) {
-    return <CardinalLandingStage onNavigate={onNavigate} />;
-  }
-
   const podiumTop3 = placements.slice(0, 3);
   const remainingPlacements = placements.slice(3);
 
@@ -277,8 +264,14 @@ export function TournamentsView({
       className="space-y-7"
     >
       {/* Season Hero Banner */}
-      <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+      <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 space-y-6 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none hidden lg:block absolute -right-10 -top-12 opacity-25"
+        >
+          <CardinalCompassArtwork className="w-60 h-60" />
+        </div>
+        <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-silver-400">
               <span className="text-cobalt-400">Cardinal Tournament</span>
@@ -379,7 +372,7 @@ export function TournamentsView({
       </div>
 
       {seasonsError ? (
-        <ErrorState message={seasonsError} onRetry={loadSeasons} onOpenSettings={openAuthModal} />
+        <ErrorState message={seasonsError} onRetry={loadSeasons} />
       ) : seasonsLoading && seasons.length === 0 ? (
         <TableSkeleton rows={5} cols={4} />
       ) : seasons.length === 0 ? (
@@ -463,7 +456,7 @@ export function TournamentsView({
           </div>
 
           {tabError ? (
-            <ErrorState message={tabError} onRetry={loadTabData} onOpenSettings={openAuthModal} />
+            <ErrorState message={tabError} onRetry={loadTabData} />
           ) : tabLoading ? (
             <TableSkeleton rows={6} cols={5} />
           ) : (

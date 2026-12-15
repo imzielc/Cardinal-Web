@@ -4,7 +4,6 @@ import { motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
 import { TrophyCrest } from '../components/CardinalEmblem';
 import {
-  DisconnectedState,
   EmptyState,
   ErrorState,
   TableSkeleton,
@@ -30,7 +29,7 @@ const TIER_DIVISIONS: Array<{
 const LIMIT_OPTIONS = [25, 50, 100, 250];
 
 export function TiersView() {
-  const { client, apiUrl, openAuthModal } = useCardinal();
+  const { client } = useCardinal();
 
   const [limit, setLimit] = useState<number>(100);
   const [tierFilter, setTierFilter] = useState<'ALL' | TierGrade>('ALL');
@@ -63,13 +62,8 @@ export function TiersView() {
   }, [client, limit]);
 
   useEffect(() => {
-    if (apiUrl) {
-      void loadTiers();
-    } else {
-      setSeasonData(null);
-      setLookupResult(null);
-    }
-  }, [apiUrl, loadTiers]);
+    void loadTiers();
+  }, [loadTiers]);
 
   const runLookup = async (accountId: string) => {
     const cleaned = accountId.trim();
@@ -116,7 +110,7 @@ export function TiersView() {
   }, [seasonData]);
 
   const showTop3Spotlight =
-    apiUrl && tierFilter === 'ALL' && !search.trim() && filteredPlayers.length >= 3;
+    tierFilter === 'ALL' && !search.trim() && filteredPlayers.length >= 3;
   const top3Players = showTop3Spotlight ? filteredPlayers.slice(0, 3) : [];
 
   return (
@@ -158,27 +152,25 @@ export function TiersView() {
           </div>
 
           {/* Direct Account ID Lookup */}
-          {apiUrl && (
-            <form onSubmit={handleLookupSubmit} className="flex items-center gap-2 w-full lg:w-auto">
-              <div className="relative flex-1 lg:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-500" />
-                <input
-                  type="text"
-                  value={lookupInput}
-                  onChange={(e) => setLookupInput(e.target.value)}
-                  placeholder="Lookup account (a-XXX)..."
-                  className="h-10 w-full rounded-lg border border-silver-300/20 bg-navy-950/90 pl-9 pr-3 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={lookupLoading || !lookupInput.trim()}
-                className="btn-cardinal-primary h-10 px-4 text-sm font-medium text-white disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {lookupLoading ? 'Finding...' : 'Lookup'}
-              </button>
-            </form>
-          )}
+          <form onSubmit={handleLookupSubmit} className="flex items-center gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 lg:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-500" />
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="Lookup account (a-XXX)..."
+                className="h-10 w-full rounded-lg border border-silver-300/20 bg-navy-950/90 pl-9 pr-3 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={lookupLoading || !lookupInput.trim()}
+              className="btn-cardinal-primary h-10 px-4 text-sm font-medium text-white disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lookupLoading ? 'Finding...' : 'Lookup'}
+            </button>
+          </form>
         </div>
 
         {/* Interactive 6-Tier Division Architecture Strip */}
@@ -199,7 +191,7 @@ export function TiersView() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <TierMark tier={div.grade} />
-                  {apiUrl && seasonData ? (
+                  {seasonData ? (
                     <span className="font-mono tabular-nums text-xs text-silver-400">
                       {tierCounts[div.grade]}
                     </span>
@@ -218,14 +210,7 @@ export function TiersView() {
         </div>
       </div>
 
-      {!apiUrl ? (
-        <DisconnectedState
-          title="Connect to inspect live tier rankings"
-          description="Connect your Cardinal API server to load the active Tier Season leaderboard (/v1/tiers) and look up individual BombSquad a-XXX accounts."
-          onConnect={openAuthModal}
-        />
-      ) : (
-        <>
+      <>
           {/* Direct Lookup Result Panel */}
           {(lookupResult || lookupError) && (
             <motion.div
@@ -462,7 +447,7 @@ export function TiersView() {
 
           {/* Main Leaderboard Table */}
           {error ? (
-            <ErrorState message={error} onRetry={loadTiers} onOpenSettings={openAuthModal} />
+            <ErrorState message={error} onRetry={loadTiers} />
           ) : loading && !seasonData ? (
             <TableSkeleton rows={10} cols={6} />
           ) : filteredPlayers.length === 0 ? (
@@ -527,8 +512,7 @@ export function TiersView() {
               </div>
             </div>
           )}
-        </>
-      )}
+      </>
 
       {/* Collapsible Cardinal Tier Mechanics Reference */}
       <div className="cardinal-surface rounded-xl overflow-hidden">

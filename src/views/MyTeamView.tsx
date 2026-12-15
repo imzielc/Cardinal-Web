@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Link2, RefreshCw, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
-import { DisconnectedState, EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
+import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
   LinkRequestResponse,
   MyTeamPayload,
@@ -11,7 +11,7 @@ import type {
 } from '../types/cardinal';
 
 export function MyTeamView() {
-  const { client, apiUrl, user, openAuthModal } = useCardinal();
+  const { client, user, openAuthModal } = useCardinal();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [seasonId, setSeasonId] = useState('');
@@ -71,13 +71,13 @@ export function MyTeamView() {
   }, [client, user, seasonId]);
 
   useEffect(() => {
-    if (apiUrl && user) {
+    if (user) {
       void loadData();
     } else {
       setMyTeam(null);
       setMyWaitlist(null);
     }
-  }, [apiUrl, user, loadData]);
+  }, [user, loadData]);
 
   const activeSeasonId = myTeam?.team?.season_id || myTeam?.season_id || seasonId;
 
@@ -226,33 +226,6 @@ export function MyTeamView() {
       setActionBusy(false);
     }
   };
-
-  if (!apiUrl) {
-    return (
-      <motion.section
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="space-y-7"
-      >
-        <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8">
-          <p className="text-xs font-medium text-cobalt-400">Tournament Roster &amp; Waitlist</p>
-          <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            My Team &amp; Registration
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-silver-400 max-w-2xl leading-relaxed">
-            Create or manage your tournament roster, respond to team invitations, withdraw from the waitlist, and generate your BombSquad <span className="font-mono text-silver-200">/link</span> code.
-          </p>
-        </div>
-
-        <DisconnectedState
-          title="Connect to manage your team"
-          description="Connect your Cardinal API server and sign in with Discord or JWT to manage your tournament team and waitlist."
-          onConnect={openAuthModal}
-        />
-      </motion.section>
-    );
-  }
 
   if (!user) {
     return (
@@ -411,7 +384,7 @@ export function MyTeamView() {
       )}
 
       {error ? (
-        <ErrorState message={error} onRetry={() => loadData(seasonId)} onOpenSettings={openAuthModal} />
+        <ErrorState message={error} onRetry={() => loadData(seasonId)} />
       ) : loading && !myTeam ? (
         <TableSkeleton rows={5} cols={4} />
       ) : (

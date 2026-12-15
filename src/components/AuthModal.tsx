@@ -1,31 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, KeyRound, Link2, LogOut, RefreshCw, Server, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, Link2, LogOut, RefreshCw, X } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
 import type { LinkRequestResponse } from '../types/cardinal';
 
-type ModalTab = 'account' | 'server';
-
 export function AuthModal() {
   const {
-    apiUrl,
-    setApiUrl,
     bearerToken,
     setBearerToken,
     client,
-    health,
-    healthError,
-    checkingHealth,
     user,
     authLoading,
-    checkConnection,
     refreshSession,
     logout,
     authModalOpen,
     setAuthModalOpen,
   } = useCardinal();
 
-  const [tab, setTab] = useState<ModalTab>(apiUrl ? 'account' : 'server');
-  const [urlInput, setUrlInput] = useState(apiUrl);
   const [tokenInput, setTokenInput] = useState(bearerToken);
   const [secretCode, setSecretCode] = useState('');
   const [username, setUsername] = useState('');
@@ -39,12 +29,10 @@ export function AuthModal() {
 
   useEffect(() => {
     if (authModalOpen) {
-      setUrlInput(apiUrl);
       setTokenInput(bearerToken);
-      setTab(apiUrl ? 'account' : 'server');
       setFeedback(null);
     }
-  }, [authModalOpen, apiUrl, bearerToken]);
+  }, [authModalOpen, bearerToken]);
 
   useEffect(() => {
     if (!authModalOpen) return;
@@ -56,35 +44,6 @@ export function AuthModal() {
   }, [authModalOpen, setAuthModalOpen]);
 
   if (!authModalOpen) return null;
-
-  const handleSaveServer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = urlInput.trim().replace(/\/+$/, '');
-    setFeedback(null);
-    if (!trimmed) {
-      setApiUrl('');
-      setFeedback({ kind: 'ok', text: 'Server URL cleared.' });
-      return;
-    }
-    try {
-      new URL(trimmed);
-    } catch {
-      setFeedback({ kind: 'err', text: 'Enter a valid URL including http:// or https://.' });
-      return;
-    }
-
-    setApiUrl(trimmed);
-    try {
-      await checkConnection(trimmed);
-      setFeedback({ kind: 'ok', text: 'Connected to Cardinal API (/v1/health verified).' });
-      setTab('account');
-    } catch (err) {
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Unable to reach /v1/health.',
-      });
-    }
-  };
 
   const handleDiscordSignIn = async () => {
     setBusy(true);
@@ -206,7 +165,7 @@ export function AuthModal() {
       >
         <div className="flex items-center justify-between border-b border-silver-300/12 px-6 py-4">
           <h2 id="cardinal-modal-title" className="font-display text-lg font-semibold silver-sheen">
-            Account &amp; Server Connection
+            Cardinal Account
           </h2>
           <button
             type="button"
@@ -216,40 +175,6 @@ export function AuthModal() {
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
-
-        {/* Modal section switcher */}
-        <div className="px-6 pt-5">
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-navy-950 p-1 border border-silver-300/10">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('account');
-                setFeedback(null);
-              }}
-              className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'account'
-                  ? 'bg-navy-800 text-silver-100'
-                  : 'text-silver-400 hover:text-silver-200'
-              }`}
-            >
-              Authentication
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('server');
-                setFeedback(null);
-              }}
-              className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'server'
-                  ? 'bg-navy-800 text-silver-100'
-                  : 'text-silver-400 hover:text-silver-200'
-              }`}
-            >
-              Cardinal API Server
-            </button>
-          </div>
         </div>
 
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
@@ -265,78 +190,7 @@ export function AuthModal() {
             </div>
           )}
 
-          {tab === 'server' ? (
-            <form onSubmit={handleSaveServer} className="space-y-4">
-              <div>
-                <label htmlFor="cardinal-api-url" className="block text-sm font-medium text-silver-200">
-                  API Base URL
-                </label>
-                <p className="mt-1 text-xs text-silver-400">
-                  Your Cardinal aiohttp / cloudflared endpoint. Requests are sent to <span className="font-mono text-silver-300">/v1/*</span> with HttpOnly cookies enabled.
-                </p>
-                <input
-                  id="cardinal-api-url"
-                  type="url"
-                  placeholder="https://api.cardinal.example"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  className="mt-2.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 py-2.5 text-sm font-mono text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-silver-400 border-t border-silver-300/10 pt-3">
-                <span>Connection check</span>
-                <span className="font-mono text-silver-200">
-                  {checkingHealth
-                    ? 'Checking /v1/health...'
-                    : health
-                      ? 'Healthy'
-                      : healthError
-                        ? 'Unreachable'
-                        : apiUrl
-                          ? 'Configured'
-                          : 'Not configured'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-1">
-                {apiUrl && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUrlInput('');
-                      setApiUrl('');
-                      setFeedback({ kind: 'ok', text: 'Disconnected API server.' });
-                    }}
-                    className="px-4 py-2 text-sm font-medium text-silver-300 hover:text-white border border-silver-300/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Disconnect
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={checkingHealth}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Server className="h-4 w-4" />
-                  {checkingHealth ? 'Verifying...' : 'Save & Test'}
-                </button>
-              </div>
-            </form>
-          ) : !apiUrl ? (
-            <div className="py-4 text-center space-y-3">
-              <p className="text-sm text-silver-300">
-                Configure your Cardinal API server URL first to sign in with Discord, JWT, or Master Token.
-              </p>
-              <button
-                type="button"
-                onClick={() => setTab('server')}
-                className="px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 rounded-lg transition-colors cursor-pointer"
-              >
-                Configure Server URL
-              </button>
-            </div>
-          ) : user ? (
+          {user ? (
             <div className="space-y-5">
               {/* Signed-in identity details */}
               <div className="rounded-lg border border-silver-300/12 bg-navy-950/80 p-4 space-y-2.5">
@@ -466,7 +320,7 @@ export function AuthModal() {
                     type="button"
                     disabled={busy}
                     onClick={handleDiscordSignIn}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                    className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
                   >
                     <ExternalLink className="h-4 w-4" />
                     {busy ? 'Redirecting...' : 'Continue with Discord'}
@@ -518,7 +372,7 @@ export function AuthModal() {
                   <button
                     type="submit"
                     disabled={busy || (!secretCode.trim() && !username.trim())}
-                    className="w-full px-4 py-2.5 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                    className="btn-cardinal-primary w-full px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
                   >
                     {busy ? 'Signing In...' : 'Sign In'}
                   </button>
@@ -546,7 +400,7 @@ export function AuthModal() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                    className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
                   >
                     <KeyRound className="h-4 w-4" />
                     Apply Token

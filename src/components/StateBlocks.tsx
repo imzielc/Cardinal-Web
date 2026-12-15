@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw, Server } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { TierGrade } from '../types/cardinal';
 
 const TIER_STYLE: Record<TierGrade, { text: string; bar: string; label: string }> = {
@@ -27,45 +27,12 @@ export function getTierMeta(tier: TierGrade) {
   return TIER_STYLE[tier];
 }
 
-export function DisconnectedState({
-  title,
-  description,
-  onConnect,
-}: {
-  title: string;
-  description: string;
-  onConnect: () => void;
-}) {
-  return (
-    <div className="cardinal-stage specular-edge rounded-2xl px-8 py-14 text-center max-w-2xl mx-auto">
-      <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-silver-300/20 bg-navy-850/90 text-cobalt-400">
-        <Server className="h-5 w-5" />
-      </div>
-      <h2 className="font-display text-2xl font-semibold silver-sheen">{title}</h2>
-      <p className="mt-2.5 text-sm leading-relaxed text-silver-400 max-w-md mx-auto">
-        {description}
-      </p>
-      <div className="mt-7 flex items-center justify-center">
-        <button
-          type="button"
-          onClick={onConnect}
-          className="btn-cardinal-primary px-6 py-2.5 text-sm font-medium text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Connect Cardinal API
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function ErrorState({
   message,
   onRetry,
-  onOpenSettings,
 }: {
   message: string;
   onRetry: () => void;
-  onOpenSettings?: () => void;
 }) {
   return (
     <div className="cardinal-surface rounded-xl px-6 py-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -74,15 +41,6 @@ export function ErrorState({
         <p className="mt-1 text-sm text-silver-400 break-words">{message}</p>
       </div>
       <div className="flex items-center gap-3 shrink-0">
-        {onOpenSettings && (
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="px-4 py-2 text-sm font-medium text-silver-200 border border-silver-300/20 hover:border-silver-300/35 hover:bg-navy-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Server Settings
-          </button>
-        )}
         <button
           type="button"
           onClick={onRetry}

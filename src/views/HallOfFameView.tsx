@@ -3,7 +3,7 @@ import { ArrowRight, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCardinal } from '../context/CardinalContext';
 import { TrophyCrest } from '../components/CardinalEmblem';
-import { DisconnectedState, EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
+import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type { HallOfFameEntry } from '../types/cardinal';
 
 export function HallOfFameView({
@@ -11,7 +11,7 @@ export function HallOfFameView({
 }: {
   onOpenSeason: (seasonId: string) => void;
 }) {
-  const { client, apiUrl, openAuthModal } = useCardinal();
+  const { client } = useCardinal();
   const [entries, setEntries] = useState<HallOfFameEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,12 +30,8 @@ export function HallOfFameView({
   }, [client]);
 
   useEffect(() => {
-    if (apiUrl) {
-      void loadHallOfFame();
-    } else {
-      setEntries([]);
-    }
-  }, [apiUrl, loadHallOfFame]);
+    void loadHallOfFame();
+  }, [loadHallOfFame]);
 
   return (
     <motion.section
@@ -54,26 +50,18 @@ export function HallOfFameView({
             Official championship rosters, podium finishers, and MVP honors across completed Cardinal tournament seasons.
           </p>
         </div>
-        {apiUrl && (
-          <button
-            type="button"
-            onClick={loadHallOfFame}
-            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 text-xs font-medium text-silver-200 border border-silver-300/20 hover:border-cobalt-400/50 bg-navy-950/90 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={loadHallOfFame}
+          className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 text-xs font-medium text-silver-200 border border-silver-300/20 hover:border-cobalt-400/50 bg-navy-950/90 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
       </div>
 
-      {!apiUrl ? (
-        <DisconnectedState
-          title="Connect to view Cardinal champions"
-          description="Connect your Cardinal API server to load the official season archive from /v1/hall-of-fame."
-          onConnect={openAuthModal}
-        />
-      ) : error ? (
-        <ErrorState message={error} onRetry={loadHallOfFame} onOpenSettings={openAuthModal} />
+      {error ? (
+        <ErrorState message={error} onRetry={loadHallOfFame} />
       ) : loading && entries.length === 0 ? (
         <TableSkeleton rows={5} cols={4} />
       ) : entries.length === 0 ? (
