@@ -97,7 +97,13 @@ export function HallOfFameView({
                 </div>
 
                 <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-semibold silver-sheen">
+                  <h2
+                    className={`font-display text-2xl sm:text-3xl font-semibold ${
+                      entry.champion_team === 'No Champion Recorded'
+                        ? 'text-silver-400'
+                        : 'silver-sheen'
+                    }`}
+                  >
                     {entry.champion_team}
                   </h2>
 

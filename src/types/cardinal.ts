@@ -66,6 +66,7 @@ export interface SeasonSummary {
   id: string;
   name: string;
   status: string;
+  raw_status?: string;
   is_active?: boolean;
   format?: string;
   registration_open?: boolean;
@@ -136,15 +137,19 @@ export interface MatchEntry {
   round?: string;
   stage?: string;
   group?: string;
+  match_number?: number;
   team_a: string;
   team_b: string;
   team_a_id?: string;
   team_b_id?: string;
   score_a?: number | null;
   score_b?: number | null;
+  series_a?: number | null;
+  series_b?: number | null;
   winner?: string | null;
   winner_idx?: number | null;
   status: string;
+  raw_status?: string;
   scheduled_at?: string;
   raw: Record<string, unknown>;
 }
@@ -320,6 +325,11 @@ export interface AdminLinkRecord {
   linked_at?: string;
   authority?: number;
   raw: Record<string, unknown>;
+}
+
+export interface AdminLinksPayload {
+  links: AdminLinkRecord[];
+  pending_codes: number;
 }
 
 export interface MyTeamPayload {

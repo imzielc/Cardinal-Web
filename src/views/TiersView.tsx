@@ -64,6 +64,11 @@ export function TiersView() {
     void loadTierSeasons();
   }, [loadTierSeasons]);
 
+  const archiveSeasonId =
+    selectedTierSeason && activeTierSeason && selectedTierSeason !== activeTierSeason
+      ? selectedTierSeason
+      : '';
+
   const loadTiers = useCallback(async () => {
     if (!client.isConfigured) return;
     setLoading(true);
@@ -73,8 +78,8 @@ export function TiersView() {
         limit,
         tier: tierFilter,
         search: debouncedSearch,
-        seasonId: selectedTierSeason || undefined,
-        activeSeasonId: activeTierSeason || undefined,
+        seasonId: archiveSeasonId || undefined,
+        activeSeasonId: archiveSeasonId ? activeTierSeason : undefined,
       });
       setSeasonData(data);
 
@@ -94,7 +99,7 @@ export function TiersView() {
     } finally {
       setLoading(false);
     }
-  }, [client, limit, tierFilter, debouncedSearch, selectedTierSeason, activeTierSeason]);
+  }, [client, limit, tierFilter, debouncedSearch, archiveSeasonId, activeTierSeason]);
 
   useEffect(() => {
     void loadTiers();
@@ -172,12 +177,13 @@ export function TiersView() {
                     setCachedTierCounts(null);
                     setSelectedTierSeason(e.target.value);
                   }}
-                  className="h-10 rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md px-3 text-sm text-silver-100 focus:border-cobalt-400"
+                  className="rounded-lg border border-silver-300/20 bg-navy-950/75 backdrop-blur-md px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
                 >
                   {tierSeasons.map((s) => (
                     <option key={s.season_id} value={s.season_id}>
-                      Tier Season {s.season_id}
-                      {s.is_active || s.season_id === activeTierSeason ? ' (Active)' : ''}
+                      {s.is_active || s.season_id === activeTierSeason
+                        ? `Tier Season ${s.season_id} (Active)`
+                        : `Tier Season ${s.season_id}`}
                     </option>
                   ))}
                 </select>
@@ -241,7 +247,7 @@ export function TiersView() {
                   <p className="mt-0.5 text-xs text-silver-400">
                     {player.archetype ?? 'Ranked Player'}
                     {player.streak !== undefined && player.streak >= 3
-                      ? ` · ${player.streak} hot streak`
+                      ? ` · ${player.streak}W Streak`
                       : ''}
                   </p>
                 </div>
@@ -325,7 +331,7 @@ export function TiersView() {
               setCachedTierCounts(null);
               setLimit(Number(e.target.value));
             }}
-            className="h-9 rounded-lg border border-silver-300/15 bg-navy-900/80 px-2.5 text-xs font-mono text-silver-200 focus:border-cobalt-400"
+            className="rounded-lg border border-silver-300/15 bg-navy-900/80 px-2.5 py-2 text-xs leading-4 font-mono text-silver-200 focus:border-cobalt-400"
           >
             {LIMIT_OPTIONS.map((n) => (
               <option key={n} value={n}>

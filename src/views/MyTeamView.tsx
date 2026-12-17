@@ -54,17 +54,24 @@ export function MyTeamView() {
       }));
       setSeasons(seasonsPayload.seasons);
       setActiveSeasonIdFromApi(seasonsPayload.active_season);
-      const effectiveSeason =
-        targetSeason ||
-        (seasonId && seasonId !== 'seasons' && seasonId !== 'active' ? seasonId : '') ||
-        pickDefaultSeasonId(seasonsPayload);
-      if (effectiveSeason && effectiveSeason !== seasonId) {
+
+      const activeApiSeason =
+        seasonsPayload.active_season && seasonsPayload.active_season !== '0'
+          ? seasonsPayload.active_season
+          : '';
+      const cleanTarget =
+        targetSeason && targetSeason !== 'seasons' && targetSeason !== 'active' && targetSeason !== '0'
+          ? targetSeason
+          : '';
+      const querySeason = cleanTarget || activeApiSeason || undefined;
+      const effectiveSeason = querySeason || pickDefaultSeasonId(seasonsPayload);
+      if (effectiveSeason) {
         setSeasonId(effectiveSeason);
       }
 
       const [teamRes, waitlistRes] = await Promise.allSettled([
-        client.getMyTeam(effectiveSeason || undefined),
-        client.getMyWaitlist(effectiveSeason || undefined),
+        client.getMyTeam(querySeason),
+        client.getMyWaitlist(querySeason),
       ]);
       setMyTeam(
         teamRes.status === 'fulfilled'
@@ -81,7 +88,7 @@ export function MyTeamView() {
     } finally {
       setLoading(false);
     }
-  }, [client, isLoggedIn, seasonId]);
+  }, [client, isLoggedIn]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -275,9 +282,17 @@ export function MyTeamView() {
   }
 
   const team = myTeam?.team ?? null;
+  const activeSeasonMeta = seasons.find((s) => s.id === activeSeasonId);
   const tournamentActive = Boolean(
     (myTeam?.active ?? false) || (myWaitlist?.active ?? false)
   );
+  const showMyTeamReadyHint =
+    tournamentActive &&
+    activeSeasonMeta?.raw_status === 'IN_PROGRESS' &&
+    Boolean(team && (activeSeasonMeta.team_size ?? team.mains.length) > 0);
+  const myTeamReadyNeeded = team
+    ? Math.max(1, (activeSeasonMeta?.team_size ?? team.mains.filter((m) => m.role === 'main' || m.role === 'captain').length) - 1)
+    : 1;
   const isCaptain = Boolean(
     team && user.discord_id && team.captain_id && team.captain_id === user.discord_id
   );
@@ -327,18 +342,19 @@ export function MyTeamView() {
                 setSeasonId(e.target.value);
                 void loadData(e.target.value);
               }}
-              className="h-10 rounded-lg border border-silver-300/20 bg-navy-900 px-3 text-sm text-silver-100 focus:border-cobalt-400"
+              className="rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
             >
-              {seasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                  {activeSeasonIdFromApi && activeSeasonIdFromApi !== '0' && s.id === activeSeasonIdFromApi
-                    ? ' (Active)'
-                    : s.status
-                      ? ` (${s.status})`
-                      : ''}
-                </option>
-              ))}
+              {seasons.map((s) => {
+                const suffix =
+                  activeSeasonIdFromApi && activeSeasonIdFromApi !== '0' && s.id === activeSeasonIdFromApi
+                    ? 'Active'
+                    : s.status.trim();
+                return (
+                  <option key={s.id} value={s.id}>
+                    {suffix ? `${s.name} (${suffix})` : s.name}
+                  </option>
+                );
+              })}
             </select>
           )}
           <button
@@ -432,11 +448,13 @@ export function MyTeamView() {
                       )}
                     </h2>
                     <p className="mt-1 text-xs text-silver-400">
-                      Season {activeSeasonId || '-'} · Needs{' '}
-                      <span className="font-mono text-silver-200">
-                        {Math.max(1, team.mains.length - 1)}
-                      </span>{' '}
-                      /ready
+                      Season {activeSeasonId || '-'}
+                      {showMyTeamReadyHint && (
+                        <>
+                          {' '}
+                          · Needs <span className="font-mono text-silver-200">{myTeamReadyNeeded}</span> /ready
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -558,7 +576,7 @@ export function MyTeamView() {
                     aria-label="Invite role"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value as 'main' | 'bench')}
-                    className="h-10 rounded-lg border border-silver-300/15 bg-navy-900 px-3 text-sm text-silver-200 focus:border-cobalt-400"
+                    className="rounded-lg border border-silver-300/15 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-200 focus:border-cobalt-400"
                   >
                     <option value="main">Main Roster</option>
                     <option value="bench">Bench</option>

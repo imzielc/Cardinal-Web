@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Trophy, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { isNotFoundError } from '../api/cardinal';
+import { formatEnumLabel, isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import type { PlayerProfile } from '../types/cardinal';
 import { TierMark, getTierMeta } from './StateBlocks';
@@ -186,7 +186,7 @@ export function PlayerProfileModal() {
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="text-cobalt-400 font-mono">
-                              {tier.streak} hot streak
+                              {tier.streak}W Streak
                             </span>
                           </>
                         )}
@@ -362,24 +362,28 @@ export function PlayerProfileModal() {
                                 ) : null}
                               </div>
                               <p className="mt-0.5 text-xs text-silver-400 truncate">
-                                {[t.team || 'Solo', t.type, t.mode]
+                                {[
+                                  t.team || 'Solo',
+                                  formatEnumLabel(t.type),
+                                  formatEnumLabel(t.mode),
+                                ]
                                   .filter(Boolean)
                                   .join(' · ')}
                               </p>
                             </div>
 
                             {t.stats && (
-                              <div className="flex items-center gap-3 font-mono text-xs text-silver-300 shrink-0 tabular-nums">
+                              <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-silver-300 shrink-0 tabular-nums">
                                 {t.stats.score !== undefined && (
                                   <span>{t.stats.score} pts</span>
                                 )}
                                 {t.stats.kills !== undefined && (
                                   <span>
-                                    {t.stats.kills}/{t.stats.deaths ?? 0} K/D
+                                    Kills / Deaths: {t.stats.kills}/{t.stats.deaths ?? 0}
                                   </span>
                                 )}
                                 {t.stats.rank !== undefined && (
-                                  <span className="text-cobalt-400">#{t.stats.rank}</span>
+                                  <span className="text-cobalt-400">Stat Rank #{t.stats.rank}</span>
                                 )}
                               </div>
                             )}

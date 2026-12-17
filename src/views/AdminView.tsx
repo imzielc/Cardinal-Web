@@ -15,6 +15,7 @@ export function AdminView() {
   const [matches, setMatches] = useState<MatchEntry[]>([]);
 
   const [links, setLinks] = useState<AdminLinkRecord[]>([]);
+  const [pendingCodes, setPendingCodes] = useState(0);
   const [linksLoading, setLinksLoading] = useState(false);
   const [linksError, setLinksError] = useState<string | null>(null);
   const [linkSearch, setLinkSearch] = useState('');
@@ -45,7 +46,8 @@ export function AdminView() {
       ]);
 
       if (linksRes.status === 'fulfilled') {
-        setLinks(linksRes.value);
+        setLinks(linksRes.value.links);
+        setPendingCodes(linksRes.value.pending_codes);
       } else {
         setLinksError(
           linksRes.reason instanceof Error ? linksRes.reason.message : 'Failed to load admin links.'
@@ -94,10 +96,18 @@ export function AdminView() {
     };
   }, [client, isAdmin, selectedSeasonId]);
 
+  const selectedSeason = useMemo(
+    () => seasons.find((s) => s.id === selectedSeasonId) ?? null,
+    [seasons, selectedSeasonId]
+  );
+
   const selectedMatch = useMemo(
     () => matches.find((m) => m.key === matchKey) ?? null,
     [matches, matchKey]
   );
+
+  const isMatchLocked =
+    selectedSeason?.raw_status === 'COMPLETED' || selectedMatch?.raw_status === 'COMPLETED';
 
   const filteredLinks = useMemo(() => {
     const q = linkSearch.trim().toLowerCase();
@@ -114,7 +124,7 @@ export function AdminView() {
 
   const handleRecordWin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSeasonId || !matchKey.trim()) return;
+    if (!selectedSeasonId || !matchKey.trim() || isMatchLocked) return;
     setMatchBusy(true);
     setMatchFeedback(null);
     try {
@@ -230,18 +240,19 @@ export function AdminView() {
               aria-label="Target season"
               value={selectedSeasonId}
               onChange={(e) => setSelectedSeasonId(e.target.value)}
-              className="h-10 rounded-lg border border-silver-300/20 bg-navy-900 px-3 text-sm text-silver-100 focus:border-cobalt-400"
+              className="rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
             >
-              {seasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                  {activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
-                    ? ' (Active)'
-                    : s.status
-                      ? ` (${s.status})`
-                      : ''}
-                </option>
-              ))}
+              {seasons.map((s) => {
+                const suffix =
+                  activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
+                    ? 'Active'
+                    : s.status.trim();
+                return (
+                  <option key={s.id} value={s.id}>
+                    {suffix ? `${s.name} (${suffix})` : s.name}
+                  </option>
+                );
+              })}
             </select>
           )}
           <button
@@ -286,12 +297,12 @@ export function AdminView() {
                 id="admin-match-select"
                 value={matchKey}
                 onChange={(e) => setMatchKey(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 text-sm text-silver-100 focus:border-cobalt-400"
+                className="mt-1.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
               >
                 <option value="">Pick a match...</option>
                 {matches.map((m) => (
                   <option key={m.key} value={m.key}>
-                    {m.key} - {m.team_a} vs {m.team_b} ({m.status})
+                    {`${m.key} - ${m.team_a} vs ${m.team_b} (${m.status.trim()})`}
                   </option>
                 ))}
               </select>
@@ -308,7 +319,7 @@ export function AdminView() {
               required
               value={matchKey}
               onChange={(e) => setMatchKey(e.target.value)}
-              placeholder="e.g. R1-M2"
+              placeholder="e.g. winners:1:1"
               className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm font-mono text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
             />
           </div>
@@ -343,11 +354,19 @@ export function AdminView() {
             </div>
           </div>
 
+          {isMatchLocked && (
+            <div className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+              {selectedSeason?.raw_status === 'COMPLETED'
+                ? 'This season is already completed. Match winners cannot be changed.'
+                : 'This match is already completed.'}
+            </div>
+          )}
+
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              disabled={matchBusy || !selectedSeasonId || !matchKey.trim()}
-              className="px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              disabled={matchBusy || isMatchLocked || !selectedSeasonId || !matchKey.trim()}
+              className="px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               {matchBusy ? 'Recording...' : 'Record Winner'}
             </button>
@@ -448,10 +467,15 @@ export function AdminView() {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-silver-100">
-              Linked Accounts Directory
-            </h2>
-            <p className="text-xs text-silver-400">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-lg font-semibold text-silver-100">
+                Linked Accounts Directory
+              </h2>
+              <span className="inline-flex items-center rounded-md border border-silver-300/15 bg-navy-950/70 px-2 py-0.5 text-[11px] font-mono text-silver-300">
+                {pendingCodes} pending {pendingCodes === 1 ? 'code' : 'codes'}
+              </span>
+            </div>
+            <p className="text-xs text-silver-400 mt-0.5">
               Click any row to populate the Player Discord ID in the Device UUID form above.
             </p>
           </div>

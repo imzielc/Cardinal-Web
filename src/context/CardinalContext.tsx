@@ -57,7 +57,7 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
 
   const [user, setUser] = useState<WhoAmI | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [playerProfileRequest, setPlayerProfileRequest] = useState<PlayerProfileRequest | null>(null);

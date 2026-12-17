@@ -60,13 +60,15 @@ export function EmptyState({
   action,
 }: {
   title: string;
-  description: string;
+  description?: string;
   action?: React.ReactNode;
 }) {
   return (
     <div className="cardinal-surface specular-edge rounded-xl px-6 py-12 text-center">
       <h3 className="font-display text-lg font-semibold text-silver-100">{title}</h3>
-      <p className="mt-2 text-sm text-silver-400 max-w-md mx-auto leading-relaxed">{description}</p>
+      {description && (
+        <p className="mt-2 text-sm text-silver-400 max-w-md mx-auto leading-relaxed">{description}</p>
+      )}
       {action && <div className="mt-6 flex justify-center">{action}</div>}
     </div>
   );

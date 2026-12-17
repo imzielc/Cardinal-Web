@@ -1,5 +1,5 @@
 import type {
-  AdminLinkRecord,
+  AdminLinksPayload,
   GroupTable,
   HallOfFameEntry,
   HealthResponse,
@@ -27,6 +27,99 @@ import type {
   WaitlistEntry,
   WhoAmI,
 } from '../types/cardinal';
+
+const ENUM_LABELS: Record<string, string> = {
+  COMPLETED: 'Completed',
+  IN_PROGRESS: 'In Progress',
+  REGISTRATION: 'Registration Open',
+  NONE: 'Draft / Upcoming',
+  PENDING: 'Pending',
+  SCHEDULED: 'Scheduled',
+  ACTIVE: 'Active',
+  CANCELLED: 'Cancelled',
+  SOLO: 'Solo',
+  DUO: 'Duo',
+  TRIO: 'Trio',
+  SQUAD: 'Squad',
+  SINGLE_ELIMINATION: 'Single Elimination',
+  DOUBLE_ELIMINATION: 'Double Elimination',
+  ROUND_ROBIN: 'Round Robin',
+  SWISS: 'Swiss',
+  BEST_OF_1: 'Best of 1',
+  BEST_OF_3: 'Best of 3',
+  BEST_OF_5: 'Best of 5',
+  BEST_OF_7: 'Best of 7',
+  READY: 'Ready',
+  ELIMINATED: 'Eliminated',
+  CONFIRMED: 'Confirmed',
+};
+
+export function formatEnumLabel(value: unknown, fallback = ''): string {
+  const raw = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+  if (!raw) return fallback;
+  const upper = raw.toUpperCase();
+  if (ENUM_LABELS[upper]) return ENUM_LABELS[upper];
+  const boMatch = upper.match(/^BEST_OF_(\d+)$/);
+  if (boMatch) return `Best of ${boMatch[1]}`;
+  if (/^[A-Z0-9_]+$/.test(raw)) {
+    return raw
+      .toLowerCase()
+      .split('_')
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  }
+  return raw;
+}
+
+export function formatMatchStatus(value: unknown, hasWinner = false): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return hasWinner ? 'Completed' : 'Scheduled';
+  return formatEnumLabel(raw, hasWinner ? 'Completed' : 'Scheduled');
+}
+
+export function formatSeasonFormat(
+  type?: unknown,
+  mode?: unknown,
+  series?: unknown
+): string | undefined {
+  const parts = [series, type, mode]
+    .map((part) => formatEnumLabel(part))
+    .filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+export function isDiscordSnowflake(value: unknown): boolean {
+  return typeof value === 'string' && /^\d{15,22}$/.test(value.trim());
+}
+
+export function formatMatchLabel(matchKey: string, stage?: string, round?: string): string {
+  const cleaned = (matchKey || '').trim();
+  const match = cleaned.match(/^(grand-final|winners|losers)[:\-_](\d+)[:\-_](\d+)$/i);
+  if (match) {
+    const bracket = match[1].toLowerCase();
+    const roundNum = match[2];
+    const matchNum = match[3];
+    if (bracket === 'grand-final') {
+      return `Grand Final · Match ${matchNum}`;
+    }
+    if (bracket === 'winners') {
+      return `Winners R${roundNum} · Match ${matchNum}`;
+    }
+    if (bracket === 'losers') {
+      return `Losers R${roundNum} · Match ${matchNum}`;
+    }
+  }
+  if (round && matchKey) {
+    const tail = matchKey.split(/[:\-_]/).pop();
+    if (tail && /^\d+$/.test(tail)) {
+      return `${round} · Match ${tail}`;
+    }
+  }
+  if (round) return round;
+  if (stage) return formatEnumLabel(stage);
+  return cleaned || 'Match';
+}
 
 export class CardinalApiError extends Error {
   status: number;
@@ -145,16 +238,23 @@ function formatTimestamp(value: unknown): string | undefined {
 function normalizeSeason(rawInput: unknown, fallbackId = ''): SeasonSummary {
   const raw = asObj(rawInput);
   const id = asStr(raw.id ?? raw.season_id ?? raw.slug, fallbackId);
-  const compositeFormat = [raw.type, raw.mode, raw.series]
-    .map((v) => asOptStr(v))
-    .filter(Boolean)
-    .join(' · ');
+  const rawStatusStr = asStr(raw.status ?? raw.stage ?? raw.state ?? raw.phase, 'ACTIVE').trim();
+  const compositeFormat = formatSeasonFormat(raw.type, raw.mode, raw.series);
+  const rawFormat = asOptStr(raw.format ?? raw.bracket_type);
+  const formattedRawFormat = rawFormat
+    ? rawFormat
+        .split('·')
+        .map((p) => formatEnumLabel(p.trim()))
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
 
   return {
     id,
     name: asStr(raw.name ?? raw.title, id ? `Season ${id}` : 'Unnamed Season'),
-    status: asStr(raw.status ?? raw.stage ?? raw.state ?? raw.phase, 'Active'),
-    format: asOptStr(raw.format ?? (compositeFormat || undefined) ?? raw.bracket_type),
+    status: formatEnumLabel(rawStatusStr, 'Active'),
+    raw_status: rawStatusStr.toUpperCase(),
+    format: compositeFormat ?? formattedRawFormat,
     registration_open:
       typeof raw.registration_open === 'boolean'
         ? raw.registration_open
@@ -173,15 +273,28 @@ function normalizeSeason(rawInput: unknown, fallbackId = ''): SeasonSummary {
 
 function normalizeMember(input: unknown, defaultRole: string): TeamMember {
   if (typeof input === 'string') {
-    return { name: input, discord_id: input, role: defaultRole };
+    const clean = input.trim();
+    const isId = isDiscordSnowflake(clean);
+    return {
+      name: isId ? 'Player' : clean || 'Player',
+      discord_id: isId ? clean : undefined,
+      role: defaultRole,
+    };
   }
   const obj = asObj(input);
   const discordId = asOptStr(obj.discord_id ?? obj.user_id ?? obj.id);
   const accountId = asOptStr(obj.account_id ?? obj.pb_id ?? obj.ba_id);
+  const explicitName = asOptStr(obj.display_name ?? obj.username ?? obj.name ?? obj.in_game_name);
+  const safeName =
+    explicitName && !isDiscordSnowflake(explicitName)
+      ? explicitName
+      : accountId && accountId !== '***'
+        ? accountId
+        : 'Player';
   return {
     discord_id: discordId,
     account_id: accountId,
-    name: asStr(obj.display_name ?? obj.username ?? obj.name ?? obj.in_game_name ?? discordId ?? accountId, 'Player'),
+    name: safeName,
     role: asStr(obj.role, defaultRole),
     status: asOptStr(obj.status),
     uuid_flagged: Boolean(obj.uuid_flagged ?? obj.flagged),
@@ -224,6 +337,8 @@ function normalizeTeam(rawInput: unknown, fallbackId = ''): TeamSummary {
     return member;
   });
 
+  const rawTeamStatus = asOptStr(raw.status ?? raw.state);
+
   return {
     id,
     name: asStr(raw.name ?? raw.team_name, id || 'Unnamed Team'),
@@ -231,7 +346,7 @@ function normalizeTeam(rawInput: unknown, fallbackId = ''): TeamSummary {
     season_id: asOptStr(raw.season_id),
     captain_id: captainId,
     captain_name: asOptStr(raw.captain_name ?? asObj(raw.captain).name ?? asObj(raw.captain).username),
-    status: asOptStr(raw.status ?? raw.state),
+    status: rawTeamStatus ? formatEnumLabel(rawTeamStatus) : undefined,
     seed: asOptNum(raw.seed),
     mains,
     bench: benchRaw.map((m) => normalizeMember(m, 'bench')),
@@ -246,31 +361,38 @@ function normalizeTeam(rawInput: unknown, fallbackId = ''): TeamSummary {
 function normalizeMatch(rawInput: unknown, fallbackKey = ''): MatchEntry {
   const raw = asObj(rawInput);
   const teamsArr = Array.isArray(raw.teams) ? raw.teams : [];
-  const scoresArr = Array.isArray(raw.scores) ? raw.scores : [];
+  const scoresArr = Array.isArray(raw.scores)
+    ? raw.scores
+    : Array.isArray(raw.score)
+      ? raw.score
+      : [];
+  const seriesArr = Array.isArray(raw.series) ? raw.series : [];
 
   const teamAObj = asObj(raw.team_a ?? raw.team1 ?? raw.team_0 ?? teamsArr[0]);
   const teamBObj = asObj(raw.team_b ?? raw.team2 ?? raw.team_1 ?? teamsArr[1]);
 
   const teamA =
-    typeof raw.team_a === 'string'
+    typeof raw.team_a === 'string' && raw.team_a.trim()
       ? raw.team_a
-      : typeof raw.team1 === 'string'
+      : typeof raw.team1 === 'string' && raw.team1.trim()
         ? raw.team1
-        : typeof teamsArr[0] === 'string'
+        : typeof teamsArr[0] === 'string' && teamsArr[0].trim()
           ? teamsArr[0]
           : asStr(teamAObj.name ?? teamAObj.team_name ?? raw.team_a_name ?? raw.home, 'TBD');
 
   const teamB =
-    typeof raw.team_b === 'string'
+    typeof raw.team_b === 'string' && raw.team_b.trim()
       ? raw.team_b
-      : typeof raw.team2 === 'string'
+      : typeof raw.team2 === 'string' && raw.team2.trim()
         ? raw.team2
-        : typeof teamsArr[1] === 'string'
+        : typeof teamsArr[1] === 'string' && teamsArr[1].trim()
           ? teamsArr[1]
           : asStr(teamBObj.name ?? teamBObj.team_name ?? raw.team_b_name ?? raw.away, 'TBD');
 
   const scoreA = asOptNum(raw.score_a ?? raw.score1 ?? raw.score_0 ?? scoresArr[0] ?? teamAObj.score) ?? null;
   const scoreB = asOptNum(raw.score_b ?? raw.score2 ?? raw.score_1 ?? scoresArr[1] ?? teamBObj.score) ?? null;
+  const seriesA = asOptNum(raw.series_a ?? seriesArr[0]) ?? null;
+  const seriesB = asOptNum(raw.series_b ?? seriesArr[1]) ?? null;
 
   const winnerIdx = asOptNum(raw.winner_idx ?? raw.winner_index) ?? null;
   const winnerRaw = asOptStr(raw.winner ?? raw.winner_name ?? raw.winner_id);
@@ -278,21 +400,27 @@ function normalizeMatch(rawInput: unknown, fallbackKey = ''): MatchEntry {
     winnerRaw ??
     (winnerIdx === 0 ? teamA : winnerIdx === 1 ? teamB : null);
 
+  const rawStatusStr = asStr(raw.status ?? raw.state, winner ? 'COMPLETED' : 'SCHEDULED').trim();
+
   return {
     key: asStr(raw.key ?? raw.match_key ?? raw.id, fallbackKey),
     round: asOptStr(raw.round ?? raw.round_name ?? raw.round_id),
     stage: asOptStr(raw.stage ?? raw.bracket),
     group: asOptStr(raw.group ?? raw.group_name),
+    match_number: asOptNum(raw.match_number ?? raw.number),
     team_a: teamA,
     team_b: teamB,
     team_a_id: asOptStr(raw.team_a_id ?? raw.team1_id ?? teamAObj.id ?? teamAObj.team_id),
     team_b_id: asOptStr(raw.team_b_id ?? raw.team2_id ?? teamBObj.id ?? teamBObj.team_id),
     score_a: scoreA,
     score_b: scoreB,
+    series_a: seriesA,
+    series_b: seriesB,
     winner,
     winner_idx: winnerIdx,
-    status: asStr(raw.status ?? raw.state, winner ? 'Completed' : 'Scheduled'),
-    scheduled_at: asOptStr(raw.scheduled_at ?? raw.time ?? raw.played_at),
+    status: formatMatchStatus(rawStatusStr, Boolean(winner)),
+    raw_status: rawStatusStr.toUpperCase(),
+    scheduled_at: formatTimestamp(raw.scheduled_at ?? raw.time ?? raw.played_at),
     raw,
   };
 }
@@ -363,24 +491,56 @@ function parseTeamsPayload(payload: unknown): TeamSummary[] {
   return entries.map(([id, val]) => normalizeTeam(val, id));
 }
 
+function stageSortWeight(stage?: string): number {
+  const s = (stage ?? '').toLowerCase();
+  if (s.includes('group')) return 0;
+  if (s.includes('winner')) return 1;
+  if (s.includes('loser')) return 2;
+  if (s.includes('grand')) return 3;
+  return 4;
+}
+
+function sortRoundsChronologically(rounds: RoundEntry[]): RoundEntry[] {
+  return [...rounds].sort((a, b) => {
+    const wa = stageSortWeight(a.stage ?? a.name);
+    const wb = stageSortWeight(b.stage ?? b.name);
+    if (wa !== wb) return wa - wb;
+    const na = a.number ?? Number.MAX_SAFE_INTEGER;
+    const nb = b.number ?? Number.MAX_SAFE_INTEGER;
+    if (na !== nb) return na - nb;
+    return a.name.localeCompare(b.name, undefined, { numeric: true });
+  });
+}
+
 function parseRoundsPayload(payload: unknown): RoundEntry[] {
   if (!payload || typeof payload !== 'object') return [];
   const arr = pickArray(payload, ['rounds', 'items']);
   if (arr.length > 0) {
-    return arr.map((r, i) => {
-      const raw = asObj(r);
-      const matchesRaw = pickArray(raw, ['matches', 'games']);
-      return {
-        id: asStr(raw.id ?? raw.round_id ?? raw.name, `round-${i + 1}`),
-        name: asStr(raw.name ?? raw.title, `Round ${asStr(raw.number ?? i + 1)}`),
-        number: asOptNum(raw.number ?? raw.round_number) ?? i + 1,
-        stage: asOptStr(raw.stage ?? raw.bracket),
-        status: asOptStr(raw.status ?? raw.state),
-        match_count: asOptNum(raw.match_count) ?? (matchesRaw.length || undefined),
-        matches: matchesRaw.length ? matchesRaw.map((m, idx) => normalizeMatch(m, `${i}-${idx}`)) : undefined,
-        raw,
-      };
-    });
+    return sortRoundsChronologically(
+      arr.map((r, i) => {
+        const raw = asObj(r);
+        const matchesRaw = pickArray(raw, ['matches', 'games']);
+        const stage = asOptStr(raw.stage ?? raw.bracket);
+        const roundName = asStr(raw.name ?? raw.title, `Round ${asStr(raw.number ?? i + 1)}`);
+        return {
+          id: asStr(raw.id ?? raw.round_id ?? raw.name, `round-${i + 1}`),
+          name: roundName,
+          number: asOptNum(raw.number ?? raw.round_number) ?? i + 1,
+          stage,
+          status: asOptStr(raw.status ?? raw.state),
+          match_count: asOptNum(raw.match_count) ?? (matchesRaw.length || undefined),
+          matches: matchesRaw.length
+            ? matchesRaw.map((m, idx) => {
+                const nm = normalizeMatch(m, `${i}-${idx}`);
+                if (!nm.round) nm.round = roundName;
+                if (!nm.stage && stage) nm.stage = stage;
+                return nm;
+              })
+            : undefined,
+          raw,
+        };
+      })
+    );
   }
 
   const obj = asObj(payload);
@@ -398,7 +558,7 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
         id: bracketKey,
         name: asStr(bObj.name, bracketKey),
         number: asOptNum(bObj.number),
-        stage: asOptStr(bObj.stage ?? bObj.bracket),
+        stage: asOptStr(bObj.stage ?? bObj.bracket) ?? bracketKey,
         status: asOptStr(bObj.status),
         match_count: matchEntries.length,
         matches: matchEntries,
@@ -407,32 +567,42 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
       continue;
     }
 
+    const isGrandFinal = bracketKey.toLowerCase() === 'grand-final';
     const bracketLabel = bracketKey
       .split('-')
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(' ');
-    for (const [roundKey, roundVal] of Object.entries(bObj)) {
-      if (!roundVal || typeof roundVal !== 'object' || Array.isArray(roundVal)) continue;
+    const roundEntries = Object.entries(bObj).filter(
+      ([, roundVal]) => roundVal && typeof roundVal === 'object' && !Array.isArray(roundVal)
+    );
+
+    for (const [roundKey, roundVal] of roundEntries) {
       const rObj = asObj(roundVal);
       if (!rObj.matches && rObj.number === undefined) continue;
-      const roundName = `${bracketLabel} · Round ${asStr(rObj.number ?? roundKey)}`;
+      const roundNumber = asOptNum(rObj.number) ?? asOptNum(roundKey);
+      const roundName =
+        isGrandFinal && roundEntries.length === 1
+          ? 'Grand Final'
+          : `${bracketLabel} · Round ${asStr(rObj.number ?? roundKey)}`;
       const matchesObj = asObj(rObj.matches);
       const parsedMatches = Array.isArray(rObj.matches)
         ? rObj.matches.map((m, idx) => {
             const nm = normalizeMatch(m, `${bracketKey}:${roundKey}:${idx + 1}`);
             if (!nm.round) nm.round = roundName;
+            if (!nm.stage) nm.stage = bracketKey;
             return nm;
           })
         : Object.entries(matchesObj).map(([mk, mv]) => {
             const nm = normalizeMatch(mv, `${bracketKey}:${roundKey}:${mk}`);
             if (!nm.round) nm.round = roundName;
+            if (!nm.stage) nm.stage = bracketKey;
             return nm;
           });
 
       result.push({
         id: `${bracketKey}-${roundKey}`,
         name: roundName,
-        number: asOptNum(rObj.number) ?? asOptNum(roundKey),
+        number: roundNumber,
         stage: bracketKey,
         status: asOptStr(rObj.status),
         match_count: parsedMatches.length,
@@ -442,7 +612,7 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
     }
   }
 
-  return result;
+  return sortRoundsChronologically(result);
 }
 
 function parseGroupStagePayload(payload: unknown): GroupTable[] {
@@ -567,15 +737,23 @@ function parseWaitlistPayload(payload: unknown): WaitlistEntry[] {
   const items = pickArray(payload, ['waitlist', 'players', 'entries', 'items']);
   return items.map((item) => {
     if (typeof item === 'string') {
-      return { discord_id: item, name: item, raw: {} };
+      const clean = item.trim();
+      const isId = isDiscordSnowflake(clean);
+      return {
+        discord_id: isId ? clean : '',
+        name: isId ? 'Waitlist Team' : clean || 'Waitlist Team',
+        raw: {},
+      };
     }
     const raw = asObj(item);
     const discordId = asStr(raw.discord_id ?? raw.captain_discord_id ?? raw.user_id ?? raw.id, '');
     const invitedCount = Array.isArray(raw.invited_member_ids) ? raw.invited_member_ids.length : 0;
+    const rawName = asOptStr(raw.team_name ?? raw.name ?? raw.display_name ?? raw.username);
+    const safeName = rawName && !isDiscordSnowflake(rawName) ? rawName : 'Waitlist Team';
     return {
       discord_id: discordId,
       account_id: asOptStr(raw.account_id),
-      name: asStr(raw.name ?? raw.display_name ?? raw.username ?? raw.team_name ?? discordId, 'Player'),
+      name: safeName,
       joined_at: formatTimestamp(raw.joined_at ?? raw.created_at ?? raw.timestamp ?? raw.added_at),
       note: asOptStr(raw.note ?? raw.message) ?? (invitedCount > 0 ? `${invitedCount} invited` : undefined),
       tier: asOptStr(raw.tier),
@@ -894,9 +1072,15 @@ export class CardinalClient {
         season_id: asStr(raw.season_id ?? raw.id, String(idx + 1)),
         season_name: asStr(raw.season_name ?? raw.season ?? raw.name, `Season ${asStr(raw.season_id ?? idx + 1)}`),
         champion_team: champName || 'No Champion Recorded',
-        champion_members: membersRaw.map((m) =>
-          typeof m === 'string' ? m : asStr(asObj(m).name ?? asObj(m).username ?? asObj(m).discord_id, '')
-        ).filter(Boolean),
+        champion_members: membersRaw
+          .map((m) =>
+            typeof m === 'string'
+              ? isDiscordSnowflake(m)
+                ? ''
+                : m
+              : asStr(asObj(m).name ?? asObj(m).username, '')
+          )
+          .filter((name) => Boolean(name) && !isDiscordSnowflake(name)),
         runner_up: asOptStr(raw.runner_up ?? raw.second ?? asObj(raw.runner_up).name ?? place2?.team ?? place2?.team_name),
         third_place: asOptStr(raw.third_place ?? raw.third ?? asObj(raw.third_place).name ?? place3?.team ?? place3?.team_name),
         mvp: asOptStr(raw.mvp ?? asObj(raw.mvp).name),
@@ -1258,19 +1442,36 @@ export class CardinalClient {
 
   // --- Admin Routes ---
 
-  async getAdminLinks(): Promise<AdminLinkRecord[]> {
+  async getAdminLinks(): Promise<AdminLinksPayload> {
     const payload = await this.request<unknown>('/v1/admin/links');
-    let items = pickArray(payload, ['links', 'accounts', 'entries', 'items']);
-    if (items.length === 0 && payload && typeof payload === 'object' && !Array.isArray(payload)) {
-      const obj = asObj(payload);
-      items = Object.entries(obj).map(([k, v]) => {
+    const obj = asObj(payload);
+    const pendingCodes = asNum(obj.pending_codes, 0);
+
+    let items: unknown[] = [];
+    if (Array.isArray(obj.links)) {
+      items = obj.links;
+    } else if (obj.links && typeof obj.links === 'object') {
+      items = Object.entries(asObj(obj.links)).map(([k, v]) => {
         if (typeof v === 'string') {
           return { discord_id: k, account_id: v };
         }
         return { discord_id: k, ...asObj(v) };
       });
+    } else {
+      items = pickArray(payload, ['accounts', 'entries', 'items']);
+      if (items.length === 0 && payload && typeof payload === 'object' && !Array.isArray(payload) && !('links' in obj)) {
+        items = Object.entries(obj)
+          .filter(([k]) => k !== 'pending_codes' && k !== 'links')
+          .map(([k, v]) => {
+            if (typeof v === 'string') {
+              return { discord_id: k, account_id: v };
+            }
+            return { discord_id: k, ...asObj(v) };
+          });
+      }
     }
-    return items.map((item) => {
+
+    const links = items.map((item) => {
       const raw = asObj(item);
       return {
         discord_id: asStr(raw.discord_id ?? raw.user_id ?? raw.id, ''),
@@ -1285,6 +1486,11 @@ export class CardinalClient {
         raw,
       };
     });
+
+    return {
+      links,
+      pending_codes: pendingCodes,
+    };
   }
 
   async recordMatchWin(seasonId: string, matchKey: string, winnerIdx: 0 | 1): Promise<Record<string, unknown>> {

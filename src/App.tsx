@@ -9,27 +9,71 @@ import { MyTeamView } from './views/MyTeamView';
 import { TiersView } from './views/TiersView';
 import { TournamentsView } from './views/TournamentsView';
 
-function CardinalShell() {
-  const [section, setSection] = useState<NavSection>('tournaments');
-  const [selectedSeasonFromArchive, setSelectedSeasonFromArchive] = useState<string | undefined>(undefined);
-  const { user, openAuthModal, healthError, checkConnection, checkingHealth } = useCardinal();
+const VALID_SECTIONS: NavSection[] = ['tournaments', 'tiers', 'hall-of-fame', 'my-team', 'admin'];
 
-  const isAdmin = Boolean(user?.logged_in && user?.is_admin);
+function readUrlState(): { tab: NavSection; season?: string } {
+  if (typeof window === 'undefined') return { tab: 'tournaments' };
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get('tab') as NavSection | null;
+  const tab = rawTab && VALID_SECTIONS.includes(rawTab) ? rawTab : 'tournaments';
+  const rawSeason = params.get('season');
+  const season =
+    rawSeason && rawSeason !== 'seasons' && rawSeason !== 'active' ? rawSeason : undefined;
+  return { tab, season };
+}
+
+function CardinalShell() {
+  const initialUrl = readUrlState();
+  const [section, setSection] = useState<NavSection>(initialUrl.tab);
+  const [selectedSeasonFromArchive, setSelectedSeasonFromArchive] = useState<string | undefined>(
+    initialUrl.season
+  );
+  const { user, authLoading, openAuthModal, healthError, checkConnection, checkingHealth } = useCardinal();
+
+  const isLoggedIn = Boolean(user?.logged_in);
+  const isAdmin = Boolean(isLoggedIn && user?.is_admin);
+
+  const navigateTo = (nextSection: NavSection) => {
+    setSection(nextSection);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   useEffect(() => {
-    if (section === 'admin' && !isAdmin) {
+    const onPopState = () => {
+      const next = readUrlState();
+      setSection(next.tab);
+      setSelectedSeasonFromArchive(next.season);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (section === 'admin' && !authLoading && !isAdmin) {
       setSection('tournaments');
     }
-  }, [section, isAdmin]);
+  }, [section, authLoading, isAdmin]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', section);
+    if (section === 'tournaments' && selectedSeasonFromArchive) {
+      url.searchParams.set('season', selectedSeasonFromArchive);
+    } else if (section !== 'tournaments') {
+      url.searchParams.delete('season');
+    }
+    window.history.replaceState(null, '', url.toString());
+  }, [section, selectedSeasonFromArchive]);
 
   const handleOpenSeason = (seasonId: string) => {
     setSelectedSeasonFromArchive(seasonId);
-    setSection('tournaments');
+    navigateTo('tournaments');
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#040711] cardinal-backdrop text-[#EAF1FF]">
-      <TopBar active={section} onNavigate={setSection} />
+      <TopBar active={section} onNavigate={navigateTo} />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
         {healthError && (
@@ -50,7 +94,10 @@ function CardinalShell() {
         )}
 
         {section === 'tournaments' && (
-          <TournamentsView initialSeasonId={selectedSeasonFromArchive} />
+          <TournamentsView
+            initialSeasonId={selectedSeasonFromArchive}
+            onSeasonChange={setSelectedSeasonFromArchive}
+          />
         )}
         {section === 'tiers' && <TiersView />}
         {section === 'hall-of-fame' && <HallOfFameView onOpenSeason={handleOpenSeason} />}
@@ -61,34 +108,52 @@ function CardinalShell() {
       <footer className="border-t border-silver-300/12 py-6">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-silver-500">
           <span>Cardinal</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => setSection('tournaments')}
+              onClick={() => navigateTo('tournaments')}
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
               Tournaments
             </button>
             <button
               type="button"
-              onClick={() => setSection('tiers')}
+              onClick={() => navigateTo('tiers')}
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
               Tiers
             </button>
             <button
               type="button"
-              onClick={() => setSection('hall-of-fame')}
+              onClick={() => navigateTo('hall-of-fame')}
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
               Hall of Fame
             </button>
+            {isLoggedIn && (
+              <button
+                type="button"
+                onClick={() => navigateTo('my-team')}
+                className="hover:text-silver-200 transition-colors cursor-pointer"
+              >
+                My Team
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className="hover:text-silver-200 transition-colors cursor-pointer"
+              >
+                Admin
+              </button>
+            )}
             <button
               type="button"
               onClick={openAuthModal}
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
-              {user?.logged_in ? 'Account' : 'Sign In'}
+              {isLoggedIn ? 'Account' : 'Sign In'}
             </button>
           </div>
         </div>
