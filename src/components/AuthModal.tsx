@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Link2, LogOut, RefreshCw, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Check, Copy, Link2, LogOut, RefreshCw, X } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
 import type { LinkRequestResponse } from '../types/cardinal';
 import { DiscordAvatar } from './CardinalEmblem';
@@ -36,6 +35,8 @@ export function AuthModal() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authModalOpen, setAuthModalOpen]);
 
+  if (!authModalOpen) return null;
+
   const isLoggedIn = Boolean(user?.logged_in);
   const isLinked = Boolean(user?.linked);
   const displayName =
@@ -62,7 +63,7 @@ export function AuthModal() {
     setFeedback(null);
     try {
       await refreshSession();
-      setFeedback({ kind: 'ok', text: 'Updated.' });
+      setFeedback({ kind: 'ok', text: 'Session refreshed.' });
     } catch (err) {
       setFeedback({
         kind: 'err',
@@ -101,50 +102,38 @@ export function AuthModal() {
   };
 
   return (
-    <AnimatePresence>
-      {authModalOpen && (
-        <motion.div
-          key="auth-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-          onClick={() => setAuthModalOpen(false)}
-        >
-          <motion.div
-            key="auth-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cardinal-modal-title"
-            initial={{ opacity: 0, scale: 0.94, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 28, mass: 0.85 }}
-            className="w-full max-w-md rounded-2xl cardinal-stage specular-edge shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-        <div className="flex items-center justify-between border-b border-silver-300/12 px-6 py-4">
-          <h2 id="cardinal-modal-title" className="font-display text-lg font-semibold silver-sheen">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      onClick={() => setAuthModalOpen(false)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cardinal-modal-title"
+        className="w-full max-w-sm rounded-lg border border-[#232833] bg-[#111419] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[#232833] px-4 py-3">
+          <h2 id="cardinal-modal-title" className="text-sm font-semibold text-[#e6e8ec]">
             {isLoggedIn ? 'Account' : 'Sign In'}
           </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={() => setAuthModalOpen(false)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-silver-400 hover:bg-navy-800/70 hover:text-silver-100 cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8b93a1] hover:bg-[#161a21] hover:text-[#e6e8ec] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 space-y-4">
           {feedback && (
             <div
-              className={`rounded-lg border px-4 py-2.5 text-sm ${
+              className={`rounded-md border px-3 py-2 text-xs ${
                 feedback.kind === 'ok'
-                  ? 'border-cobalt-400/30 bg-cobalt-500/12 text-silver-100'
-                  : 'border-red-400/30 bg-red-500/12 text-red-200'
+                  ? 'border-[#22c55e]/35 bg-[#22c55e]/10 text-[#e6e8ec]'
+                  : 'border-[#ef4444]/35 bg-[#ef4444]/10 text-[#ef4444]'
               }`}
             >
               {feedback.text}
@@ -152,37 +141,33 @@ export function AuthModal() {
           )}
 
           {isLoggedIn && user ? (
-            <div className="space-y-5">
-              <div className="rounded-xl border border-silver-300/12 bg-navy-950/60 p-4 flex items-center gap-3.5">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
                 <DiscordAvatar src={avatarUrl} name={displayName} size="md" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-base font-semibold text-silver-100 truncate">
-                    {displayName}
-                  </p>
-                  <p className="mt-0.5 text-xs text-silver-400 font-mono truncate">
+                  <p className="text-sm font-medium text-[#e6e8ec] truncate">{displayName}</p>
+                  <p className="text-xs text-[#8b93a1] font-mono truncate">
                     {isLinked
                       ? user.account_id
-                        ? `Linked ${user.account_id}`
-                        : 'BombSquad account linked'
-                      : 'BombSquad account not linked'}
+                        ? `Linked: ${user.account_id}`
+                        : 'Linked'
+                      : 'Not linked'}
                   </p>
                 </div>
               </div>
 
               {!isLinked && (
-                <div className="border-t border-silver-300/12 pt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-4">
+                <div className="border-t border-[#232833] pt-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-sm font-semibold text-silver-100">Link BombSquad Account</h3>
-                      <p className="text-xs text-silver-400 mt-0.5">
-                        Get a code and type it in game chat.
-                      </p>
+                      <p className="text-xs font-medium text-[#e6e8ec]">Link BombSquad Account</p>
+                      <p className="text-[11px] text-[#8b93a1]">Generate a code for in-game chat.</p>
                     </div>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={handleGenerateLinkCode}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-100 border border-silver-300/20 hover:border-gold-400/45 hover:bg-navy-800/70 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#232833] bg-[#161a21] px-2.5 text-xs font-medium text-[#e6e8ec] hover:bg-[#1e232d] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       <Link2 className="h-3.5 w-3.5" />
                       Get Code
@@ -190,19 +175,16 @@ export function AuthModal() {
                   </div>
 
                   {linkResult && (
-                    <div className="rounded-lg border border-cobalt-400/25 bg-navy-950/75 p-3.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs text-silver-400">Type in chat:</p>
-                        <p className="mt-0.5 font-mono text-sm text-cobalt-300 truncate">
-                          {linkResult.command}
-                        </p>
-                      </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#232833] pt-2.5">
+                      <code className="text-xs font-mono text-[#3b82f6] truncate">
+                        {linkResult.command}
+                      </code>
                       <button
                         type="button"
                         onClick={handleCopyCommand}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-silver-200 border border-silver-300/15 hover:bg-navy-800 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-[#232833] bg-[#161a21] px-2 text-xs text-[#e6e8ec] hover:bg-[#1e232d] shrink-0 cursor-pointer"
                       >
-                        {copiedLink ? <Check className="h-3.5 w-3.5 text-gold-300" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedLink ? <Check className="h-3 w-3 text-[#22c55e]" /> : <Copy className="h-3 w-3" />}
                         {copiedLink ? 'Copied' : 'Copy'}
                       </button>
                     </div>
@@ -210,12 +192,12 @@ export function AuthModal() {
                 </div>
               )}
 
-              <div className="border-t border-silver-300/12 pt-4 flex items-center justify-between gap-3">
+              <div className="border-t border-[#232833] pt-3 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={busy || authLoading}
                   onClick={handleRefreshSession}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-silver-300 hover:text-white border border-silver-300/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#232833] bg-[#161a21] px-3 text-xs font-medium text-[#e6e8ec] hover:bg-[#1e232d] cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Refresh
@@ -229,7 +211,7 @@ export function AuthModal() {
                     setBusy(false);
                     setFeedback({ kind: 'ok', text: 'Signed out.' });
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-red-200 border border-red-400/25 hover:bg-red-500/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#ef4444]/40 bg-[#ef4444]/10 px-3 text-xs font-medium text-[#ef4444] hover:bg-[#ef4444]/20 cursor-pointer disabled:opacity-50"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out
@@ -237,25 +219,22 @@ export function AuthModal() {
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
-              <p className="text-sm text-silver-300 leading-relaxed">
-                Sign in with Discord to manage your team and link your account.
+            <div className="space-y-3">
+              <p className="text-xs text-[#8b93a1]">
+                Sign in with Discord to manage your team and link your BombSquad account.
               </p>
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleDiscordSignIn}
-                className="btn-cardinal-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-lg cursor-pointer"
+                className="w-full h-9 rounded-md bg-[#3b82f6] text-xs font-medium text-white hover:bg-[#2563eb] disabled:opacity-50 cursor-pointer"
               >
-                <ExternalLink className="h-4 w-4" />
-                {busy ? 'Opening Discord...' : 'Continue with Discord'}
+                {busy ? 'Redirecting...' : 'Continue with Discord'}
               </button>
             </div>
           )}
         </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

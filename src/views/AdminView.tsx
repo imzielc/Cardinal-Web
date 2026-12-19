@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
-import { motion } from 'motion/react';
+import { RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { pickDefaultSeasonId } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type { AdminLinkRecord, MatchEntry, SeasonSummary } from '../types/cardinal';
 
 export function AdminView() {
-  const { client, user, openAuthModal } = useCardinal();
+  const { client, user, cache, openAuthModal } = useCardinal();
 
-  const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
-  const [activeSeasonId, setActiveSeasonId] = useState('');
-  const [selectedSeasonId, setSelectedSeasonId] = useState('');
+  const [seasons, setSeasons] = useState<SeasonSummary[]>(() => cache.current.seasons?.seasons ?? []);
+  const [activeSeasonId, setActiveSeasonId] = useState(
+    () => cache.current.seasons?.active_season ?? ''
+  );
+  const [selectedSeasonId, setSelectedSeasonId] = useState(() =>
+    cache.current.seasons ? pickDefaultSeasonId(cache.current.seasons) : ''
+  );
   const [matches, setMatches] = useState<MatchEntry[]>([]);
 
   const [links, setLinks] = useState<AdminLinkRecord[]>([]);
@@ -20,53 +23,60 @@ export function AdminView() {
   const [linksError, setLinksError] = useState<string | null>(null);
   const [linkSearch, setLinkSearch] = useState('');
 
-  // Match win override form
   const [matchKey, setMatchKey] = useState('');
   const [winnerIdx, setWinnerIdx] = useState<0 | 1>(0);
   const [matchBusy, setMatchBusy] = useState(false);
   const [matchFeedback, setMatchFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  // Player UUID update form
   const [uuidDiscordId, setUuidDiscordId] = useState('');
   const [uuidValue, setUuidValue] = useState('');
   const [uuidMode, setUuidMode] = useState<'set' | 'approve' | 'reset'>('approve');
   const [uuidBusy, setUuidBusy] = useState(false);
   const [uuidFeedback, setUuidFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [restartBusy, setRestartBusy] = useState(false);
+  const [restartFeedback, setRestartFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
   const isAdmin = Boolean(user?.logged_in && user?.is_admin);
 
-  const loadAdminData = useCallback(async () => {
-    if (!client.isConfigured || !isAdmin) return;
-    setLinksLoading(true);
-    setLinksError(null);
-    try {
-      const [linksRes, seasonsRes] = await Promise.allSettled([
-        client.getAdminLinks(),
-        client.getSeasonsData(),
-      ]);
+  const loadAdminData = useCallback(
+    async (forceSeasons = false) => {
+      if (!client.isConfigured || !isAdmin) return;
+      setLinksLoading(true);
+      setLinksError(null);
+      try {
+        const shouldFetchSeasons = forceSeasons || !cache.current.seasons;
+        const [linksRes, seasonsRes] = await Promise.allSettled([
+          client.getAdminLinks(),
+          shouldFetchSeasons ? client.getSeasonsData() : Promise.resolve(cache.current.seasons!),
+        ]);
 
-      if (linksRes.status === 'fulfilled') {
-        setLinks(linksRes.value.links);
-        setPendingCodes(linksRes.value.pending_codes);
-      } else {
-        setLinksError(
-          linksRes.reason instanceof Error ? linksRes.reason.message : 'Failed to load admin links.'
-        );
-      }
+        if (linksRes.status === 'fulfilled') {
+          setLinks(linksRes.value.links);
+          setPendingCodes(linksRes.value.pending_codes);
+        } else {
+          setLinksError(
+            linksRes.reason instanceof Error ? linksRes.reason.message : 'Failed to load admin links.'
+          );
+        }
 
-      if (seasonsRes.status === 'fulfilled') {
-        setSeasons(seasonsRes.value.seasons);
-        setActiveSeasonId(seasonsRes.value.active_season);
-        setSelectedSeasonId((prev) =>
-          prev && seasonsRes.value.seasons.some((s) => s.id === prev)
-            ? prev
-            : pickDefaultSeasonId(seasonsRes.value)
-        );
+        if (seasonsRes.status === 'fulfilled' && seasonsRes.value) {
+          cache.current.seasons = seasonsRes.value;
+          setSeasons(seasonsRes.value.seasons);
+          setActiveSeasonId(seasonsRes.value.active_season);
+          setSelectedSeasonId((prev) =>
+            prev && seasonsRes.value.seasons.some((s) => s.id === prev)
+              ? prev
+              : pickDefaultSeasonId(seasonsRes.value)
+          );
+        }
+      } finally {
+        setLinksLoading(false);
       }
-    } finally {
-      setLinksLoading(false);
-    }
-  }, [client, isAdmin]);
+    },
+    [client, cache, isAdmin]
+  );
 
   useEffect(() => {
     if (isAdmin) {
@@ -131,14 +141,14 @@ export function AdminView() {
       await client.recordMatchWin(selectedSeasonId, matchKey.trim(), winnerIdx);
       setMatchFeedback({
         kind: 'ok',
-        text: `Recorded winner slot ${winnerIdx} for match ${matchKey.trim()}.`,
+        text: `Recorded winner slot ${winnerIdx} for ${matchKey.trim()}.`,
       });
       const updated = await client.getSeasonMatches(selectedSeasonId).catch(() => matches);
       setMatches(updated);
     } catch (err) {
       setMatchFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to record match win.',
+        text: err instanceof Error ? err.message : 'Failed to record match winner.',
       });
     } finally {
       setMatchBusy(false);
@@ -160,128 +170,164 @@ export function AdminView() {
       await client.updatePlayerUuid(selectedSeasonId, uuidDiscordId.trim(), body);
       setUuidFeedback({
         kind: 'ok',
-        text: `Updated UUID record for Discord ${uuidDiscordId.trim()}.`,
+        text: `Updated UUID for Discord ${uuidDiscordId.trim()}.`,
       });
       await loadAdminData();
     } catch (err) {
       setUuidFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to update player UUID.',
+        text: err instanceof Error ? err.message : 'Failed to update UUID.',
       });
     } finally {
       setUuidBusy(false);
     }
   };
 
+  const handleRestartApi = async () => {
+    setRestartBusy(true);
+    setRestartFeedback(null);
+    try {
+      await client.restartApi();
+      setConfirmRestart(false);
+      setRestartFeedback({ kind: 'ok', text: 'API restart requested.' });
+    } catch (err) {
+      setRestartFeedback({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Failed to restart API.',
+      });
+    } finally {
+      setRestartBusy(false);
+    }
+  };
+
   if (!isAdmin) {
     return (
-      <motion.section
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="space-y-7"
-      >
-        <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8">
-          <p className="text-xs font-medium text-cobalt-400">Authority ≥ ADMIN · require_admin</p>
-          <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            Admin Console
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-silver-400 max-w-2xl leading-relaxed">
-            Protected administrative routes gated by <span className="font-mono text-silver-300">require_admin</span> (Authority level ADMIN, LEADER, HOST, or Master Token).
-          </p>
+      <section className="space-y-5">
+        <div className="border-b border-[#232833] pb-4">
+          <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">Admin</h1>
+          <p className="mt-1 text-sm text-[#8b93a1]">Restricted to administrators.</p>
         </div>
 
         <EmptyState
-          title={user ? 'Admin authority required' : 'Admin sign-in required'}
+          title="Admin access required"
           description={
             user
-              ? `Signed in as ${user.display_name || user.username} (${user.role ?? 'USER'}). Elevate with an Admin JWT or Master Token to access admin endpoints.`
-              : 'Sign in with Discord (Admin role), secret code login, or a Master Bearer token.'
+              ? `Signed in as ${user.display_name || user.username}. Switch to an admin account to continue.`
+              : 'Sign in with an admin Discord account to access this page.'
           }
           action={
             <button
               type="button"
               onClick={openAuthModal}
-              className="btn-cardinal-primary px-5 py-2.5 text-sm font-medium text-white rounded-lg cursor-pointer"
+              className="h-9 px-4 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-md cursor-pointer"
             >
-              Open Authentication
+              Sign in with Discord
             </button>
           }
         />
-      </motion.section>
+      </section>
     );
   }
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-7"
-    >
-      <div className="cardinal-stage specular-edge rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <section className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#232833] pb-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight silver-sheen">
-            Admin
-          </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-silver-400">
-            <span className="inline-flex items-center gap-1.5 text-gold-300 font-medium">
-              <ShieldCheck className="h-4 w-4" />
-              {user?.role || 'Admin'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>Matches &amp; linked accounts</span>
-          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">Admin</h1>
+          <p className="mt-0.5 text-xs text-[#8b93a1]">
+            {user?.role || 'Admin'} / Match results, device UUIDs, linked accounts
+          </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {seasons.length > 0 && (
             <select
               aria-label="Target season"
               value={selectedSeasonId}
               onChange={(e) => setSelectedSeasonId(e.target.value)}
-              className="h-10 rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-0 text-sm leading-normal text-silver-100 focus:border-cobalt-400"
+              className="h-9 rounded-md border border-[#232833] bg-[#111419] px-3 py-0 text-sm leading-none text-[#e6e8ec] focus:border-[#3b82f6] focus:outline-none"
             >
               {seasons.map((s) => {
-                const suffix =
-                  activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
-                    ? 'Active'
-                    : s.status.trim();
+                const isActive =
+                  activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId;
                 return (
                   <option key={s.id} value={s.id}>
-                    {suffix ? `${s.name} (${suffix})` : s.name}
+                    {isActive ? `${s.name} (Active)` : s.name}
                   </option>
                 );
               })}
             </select>
           )}
+
           <button
             type="button"
-            aria-label="Reload admin data"
-            onClick={loadAdminData}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-silver-300/20 bg-navy-900 text-silver-300 hover:text-white cursor-pointer"
+            aria-label="Refresh admin data"
+            onClick={() => void loadAdminData(true)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#232833] bg-[#111419] text-[#8b93a1] hover:bg-[#161a21] hover:text-[#e6e8ec] cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${linksLoading ? 'animate-spin' : ''}`} />
           </button>
+
+          {confirmRestart ? (
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-[#8b93a1]">Confirm restart?</span>
+              <button
+                type="button"
+                disabled={restartBusy}
+                onClick={() => void handleRestartApi()}
+                className="h-9 px-3 font-medium text-white bg-[#ef4444] hover:bg-[#dc2626] disabled:opacity-50 rounded-md whitespace-nowrap cursor-pointer"
+              >
+                {restartBusy ? 'Restarting...' : 'Yes, Restart'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmRestart(false)}
+                className="h-9 px-2.5 text-[#8b93a1] hover:text-[#e6e8ec] border border-[#232833] rounded-md cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setRestartFeedback(null);
+                setConfirmRestart(true);
+              }}
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#ef4444] border border-[#ef4444]/30 bg-[#111419] hover:bg-[#ef4444]/10 rounded-md whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restart API
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Operational Forms Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Record Match Winner */}
-        <form onSubmit={handleRecordWin} className="cardinal-surface rounded-xl p-6 space-y-4">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-silver-100">
-              Set Match Winner
-            </h2>
-          </div>
+      {restartFeedback && (
+        <div
+          className={`rounded-md border px-3.5 py-2.5 text-sm ${
+            restartFeedback.kind === 'ok'
+              ? 'border-[#22c55e]/30 bg-[#111419] text-[#22c55e]'
+              : 'border-[#ef4444]/30 bg-[#111419] text-[#ef4444]'
+          }`}
+        >
+          {restartFeedback.text}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <form
+          onSubmit={handleRecordWin}
+          className="rounded-lg border border-[#232833] bg-[#111419] p-4 sm:p-5 space-y-4"
+        >
+          <h2 className="text-sm font-semibold text-[#e6e8ec]">Set Match Winner</h2>
 
           {matchFeedback && (
             <div
-              className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+              className={`rounded-md border px-3 py-2 text-xs ${
                 matchFeedback.kind === 'ok'
-                  ? 'border-cobalt-400/30 bg-cobalt-500/10 text-silver-100'
-                  : 'border-red-400/30 bg-red-500/10 text-red-200'
+                  ? 'border-[#22c55e]/30 bg-[#0b0d10] text-[#22c55e]'
+                  : 'border-[#ef4444]/30 bg-[#0b0d10] text-[#ef4444]'
               }`}
             >
               {matchFeedback.text}
@@ -290,14 +336,14 @@ export function AdminView() {
 
           {matches.length > 0 && (
             <div>
-              <label htmlFor="admin-match-select" className="block text-xs font-medium text-silver-300">
+              <label htmlFor="admin-match-select" className="block text-xs font-medium text-[#8b93a1]">
                 Match
               </label>
               <select
                 id="admin-match-select"
                 value={matchKey}
                 onChange={(e) => setMatchKey(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-0 text-sm leading-normal text-silver-100 focus:border-cobalt-400"
+                className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 py-0 text-sm leading-none text-[#e6e8ec] focus:border-[#3b82f6] focus:outline-none"
               >
                 <option value="">Pick a match...</option>
                 {matches.map((m) => (
@@ -310,7 +356,7 @@ export function AdminView() {
           )}
 
           <div>
-            <label htmlFor="admin-match-key" className="block text-xs font-medium text-silver-300">
+            <label htmlFor="admin-match-key" className="block text-xs font-medium text-[#8b93a1]">
               Match Key
             </label>
             <input
@@ -319,77 +365,75 @@ export function AdminView() {
               required
               value={matchKey}
               onChange={(e) => setMatchKey(e.target.value)}
-              placeholder="e.g. winners:1:1"
-              className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm font-mono text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
+              placeholder="winners:1:1"
+              className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 text-sm font-mono text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
             />
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-silver-300 mb-1.5">
-              Winning Side
-            </span>
+            <span className="block text-xs font-medium text-[#8b93a1] mb-1.5">Winning Side</span>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setWinnerIdx(0)}
-                className={`px-3 py-2.5 text-xs font-medium rounded-lg border transition-colors truncate cursor-pointer ${
+                className={`h-9 px-3 text-xs font-medium rounded-md border truncate cursor-pointer ${
                   winnerIdx === 0
-                    ? 'border-cobalt-400 bg-cobalt-500/20 text-silver-100'
-                    : 'border-silver-300/15 bg-navy-950 text-silver-400 hover:text-silver-200'
+                    ? 'border-[#3b82f6] bg-[#3b82f6]/15 text-[#e6e8ec]'
+                    : 'border-[#232833] bg-[#0b0d10] text-[#8b93a1] hover:text-[#e6e8ec]'
                 }`}
               >
-                {selectedMatch ? `0 · ${selectedMatch.team_a}` : 'Slot 0 (Team A)'}
+                {selectedMatch ? `0: ${selectedMatch.team_a}` : 'Slot 0 (Team A)'}
               </button>
               <button
                 type="button"
                 onClick={() => setWinnerIdx(1)}
-                className={`px-3 py-2.5 text-xs font-medium rounded-lg border transition-colors truncate cursor-pointer ${
+                className={`h-9 px-3 text-xs font-medium rounded-md border truncate cursor-pointer ${
                   winnerIdx === 1
-                    ? 'border-cobalt-400 bg-cobalt-500/20 text-silver-100'
-                    : 'border-silver-300/15 bg-navy-950 text-silver-400 hover:text-silver-200'
+                    ? 'border-[#3b82f6] bg-[#3b82f6]/15 text-[#e6e8ec]'
+                    : 'border-[#232833] bg-[#0b0d10] text-[#8b93a1] hover:text-[#e6e8ec]'
                 }`}
               >
-                {selectedMatch ? `1 · ${selectedMatch.team_b}` : 'Slot 1 (Team B)'}
+                {selectedMatch ? `1: ${selectedMatch.team_b}` : 'Slot 1 (Team B)'}
               </button>
             </div>
           </div>
 
           {isMatchLocked && (
-            <div className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+            <div className="rounded-md border border-[#232833] bg-[#0b0d10] px-3 py-2 text-xs text-[#8b93a1]">
               {selectedSeason?.raw_status === 'COMPLETED'
-                ? 'This season is already completed. Match winners cannot be changed.'
-                : 'This match is already completed.'}
+                ? 'Season is completed. Match winners cannot be changed.'
+                : 'Match is already completed.'}
             </div>
           )}
 
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={matchBusy || isMatchLocked || !selectedSeasonId || !matchKey.trim()}
-              className="px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="h-9 px-4 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 disabled:cursor-not-allowed rounded-md whitespace-nowrap cursor-pointer"
             >
               {matchBusy ? 'Recording...' : 'Record Winner'}
             </button>
           </div>
         </form>
 
-        {/* Update Player Device UUID */}
-        <form onSubmit={handleUpdateUuid} className="cardinal-surface rounded-xl p-6 space-y-4">
+        <form
+          onSubmit={handleUpdateUuid}
+          className="rounded-lg border border-[#232833] bg-[#111419] p-4 sm:p-5 space-y-4"
+        >
           <div>
-            <h2 className="font-display text-lg font-semibold text-silver-100">
-              Device UUID
-            </h2>
-            <p className="mt-1 text-xs text-silver-400">
-              Approve, set, or reset a player&apos;s device UUID.
+            <h2 className="text-sm font-semibold text-[#e6e8ec]">Device UUID</h2>
+            <p className="mt-0.5 text-xs text-[#8b93a1]">
+              Approve, set, or reset a player device UUID.
             </p>
           </div>
 
           {uuidFeedback && (
             <div
-              className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+              className={`rounded-md border px-3 py-2 text-xs ${
                 uuidFeedback.kind === 'ok'
-                  ? 'border-cobalt-400/30 bg-cobalt-500/10 text-silver-100'
-                  : 'border-red-400/30 bg-red-500/10 text-red-200'
+                  ? 'border-[#22c55e]/30 bg-[#0b0d10] text-[#22c55e]'
+                  : 'border-[#ef4444]/30 bg-[#0b0d10] text-[#ef4444]'
               }`}
             >
               {uuidFeedback.text}
@@ -397,7 +441,7 @@ export function AdminView() {
           )}
 
           <div>
-            <label htmlFor="admin-uuid-discord" className="block text-xs font-medium text-silver-300">
+            <label htmlFor="admin-uuid-discord" className="block text-xs font-medium text-[#8b93a1]">
               Player Discord ID
             </label>
             <input
@@ -406,12 +450,12 @@ export function AdminView() {
               required
               value={uuidDiscordId}
               onChange={(e) => setUuidDiscordId(e.target.value)}
-              placeholder="Select from linked accounts below or paste Discord ID"
-              className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
+              placeholder="Select a row below or paste ID"
+              className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 text-sm font-mono text-[#e6e8ec] placeholder:font-sans placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-navy-950 p-1 border border-silver-300/10">
+          <div className="grid grid-cols-3 gap-1 rounded-md border border-[#232833] bg-[#0b0d10] p-1">
             {(
               [
                 { id: 'approve', label: 'Approve Flag' },
@@ -423,10 +467,10 @@ export function AdminView() {
                 key={m.id}
                 type="button"
                 onClick={() => setUuidMode(m.id)}
-                className={`py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`h-8 text-xs font-medium rounded-sm whitespace-nowrap cursor-pointer ${
                   uuidMode === m.id
-                    ? 'bg-navy-800 text-silver-100'
-                    : 'text-silver-400 hover:text-silver-200'
+                    ? 'bg-[#161a21] text-[#e6e8ec]'
+                    : 'text-[#8b93a1] hover:text-[#e6e8ec]'
                 }`}
               >
                 {m.label}
@@ -436,7 +480,7 @@ export function AdminView() {
 
           {uuidMode !== 'reset' && (
             <div>
-              <label htmlFor="admin-uuid-val" className="block text-xs font-medium text-silver-300">
+              <label htmlFor="admin-uuid-val" className="block text-xs font-medium text-[#8b93a1]">
                 Device UUID {uuidMode === 'approve' ? '(optional override)' : '(required)'}
               </label>
               <input
@@ -446,16 +490,16 @@ export function AdminView() {
                 value={uuidValue}
                 onChange={(e) => setUuidValue(e.target.value)}
                 placeholder="Public device UUID"
-                className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3.5 text-sm font-mono text-silver-100 placeholder:font-sans placeholder:text-silver-500 focus:border-cobalt-400"
+                className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 text-sm font-mono text-[#e6e8ec] placeholder:font-sans placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
               />
             </div>
           )}
 
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={uuidBusy || !selectedSeasonId || !uuidDiscordId.trim()}
-              className="px-4 py-2 text-sm font-medium text-white bg-cobalt-500 hover:bg-cobalt-600 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="h-9 px-4 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 rounded-md whitespace-nowrap cursor-pointer"
             >
               {uuidBusy ? 'Updating...' : 'Update UUID'}
             </button>
@@ -463,57 +507,55 @@ export function AdminView() {
         </form>
       </div>
 
-      {/* Linked Accounts Table (/v1/admin/links) */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-lg font-semibold text-silver-100">
-                Linked Accounts Directory
-              </h2>
-              <span className="inline-flex items-center rounded-md border border-silver-300/15 bg-navy-950/70 px-2 py-0.5 text-[11px] font-mono text-silver-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#e6e8ec]">Linked Accounts</h2>
+              <span className="rounded-md border border-[#232833] bg-[#111419] px-2 py-0.5 text-xs font-mono text-[#8b93a1] tabular-nums">
                 {pendingCodes} pending {pendingCodes === 1 ? 'code' : 'codes'}
               </span>
             </div>
-            <p className="text-xs text-silver-400 mt-0.5">
-              Click any row to populate the Player Discord ID in the Device UUID form above.
+            <p className="text-xs text-[#8b93a1] mt-0.5">
+              Click a row to fill the Discord ID above.
             </p>
           </div>
+
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-silver-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8b93a1]" />
             <input
               type="search"
               value={linkSearch}
               onChange={(e) => setLinkSearch(e.target.value)}
-              placeholder="Search Discord or a-XXX..."
-              className="h-9 w-full rounded-lg border border-silver-300/15 bg-navy-900 pl-9 pr-3 text-sm text-silver-100 placeholder:text-silver-500 focus:border-cobalt-400"
+              placeholder="Search Discord or a-XXX"
+              className="h-9 w-full rounded-md border border-[#232833] bg-[#111419] pl-9 pr-3 text-sm text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
             />
           </div>
         </div>
 
         {linksError ? (
-          <ErrorState message={linksError} onRetry={loadAdminData} />
+          <ErrorState message={linksError} onRetry={() => void loadAdminData()} />
         ) : linksLoading && links.length === 0 ? (
           <TableSkeleton rows={6} cols={5} />
         ) : filteredLinks.length === 0 ? (
           <EmptyState
-            title="No linked accounts found"
-            description="No entries matched your filter in linked.json."
+            title="No linked accounts"
+            description="No entries matched your search."
           />
         ) : (
-          <div className="cardinal-surface rounded-xl overflow-hidden">
+          <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-silver-300/12 text-xs font-medium text-silver-400">
-                    <th className="py-3 pl-5 pr-3">Discord</th>
-                    <th className="py-3 px-3">Account ID</th>
-                    <th className="py-3 px-3">In-Game Name</th>
-                    <th className="py-3 px-3">Device UUID</th>
-                    <th className="py-3 pl-3 pr-5 text-right">Status</th>
+                  <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
+                    <th className="py-2.5 pl-4 pr-3">Discord</th>
+                    <th className="py-2.5 px-3">Account ID</th>
+                    <th className="py-2.5 px-3 hidden sm:table-cell">In-Game Name</th>
+                    <th className="py-2.5 px-3 hidden md:table-cell">Device UUID</th>
+                    <th className="py-2.5 pl-3 pr-4 text-right hidden sm:table-cell">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-silver-300/10 text-sm">
+                <tbody className="divide-y divide-[#232833] text-sm">
                   {filteredLinks.map((row, idx) => (
                     <tr
                       key={`${row.discord_id}-${row.account_id}-${idx}`}
@@ -521,30 +563,32 @@ export function AdminView() {
                         setUuidDiscordId(row.discord_id);
                         if (row.uuid) setUuidValue(row.uuid);
                       }}
-                      className="hover:bg-navy-850/75 transition-colors cursor-pointer"
+                      className="hover:bg-[#161a21] cursor-pointer"
                     >
-                      <td className="py-3 pl-5 pr-3">
-                        <div className="font-medium text-silver-100">
+                      <td className="py-2.5 pl-4 pr-3">
+                        <div className="font-medium text-[#e6e8ec] truncate max-w-[180px] sm:max-w-none">
                           {row.discord_name || row.discord_id}
                         </div>
                         {row.discord_name && (
-                          <div className="font-mono text-xs text-silver-500">{row.discord_id}</div>
+                          <div className="font-mono text-xs text-[#8b93a1] tabular-nums">
+                            {row.discord_id}
+                          </div>
                         )}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-cobalt-400 whitespace-nowrap">
+                      <td className="py-2.5 px-3 font-mono text-xs text-[#3b82f6] whitespace-nowrap tabular-nums">
                         {row.account_id || '-'}
                       </td>
-                      <td className="py-3 px-3 text-silver-300">
+                      <td className="py-2.5 px-3 text-[#8b93a1] hidden sm:table-cell">
                         {row.in_game_name || '-'}
                       </td>
-                      <td className="py-3 px-3 font-mono text-xs text-silver-400 max-w-[200px] truncate">
+                      <td className="py-2.5 px-3 font-mono text-xs text-[#8b93a1] max-w-[200px] truncate hidden md:table-cell">
                         {row.uuid || '-'}
                       </td>
-                      <td className="py-3 pl-3 pr-5 text-right text-xs whitespace-nowrap">
+                      <td className="py-2.5 pl-3 pr-4 text-right text-xs whitespace-nowrap hidden sm:table-cell tabular-nums">
                         {row.uuid_flagged ? (
-                          <span className="text-amber-300 font-medium">Flagged</span>
+                          <span className="text-[#ef4444] font-medium">Flagged</span>
                         ) : (
-                          <span className="text-silver-400">
+                          <span className="text-[#8b93a1]">
                             {row.uuid_changes !== undefined ? `${row.uuid_changes} changes` : 'Verified'}
                           </span>
                         )}
@@ -557,6 +601,6 @@ export function AdminView() {
           </div>
         )}
       </div>
-    </motion.section>
+    </section>
   );
 }

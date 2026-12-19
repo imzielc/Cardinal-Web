@@ -1,46 +1,35 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-navy-950: #040711;
-  --color-navy-900: #080E1E;
-  --color-navy-850: #0D162E;
-  --color-navy-800: #132042;
-  --color-navy-700: #1D3060;
-
-  --color-silver-100: #F3F7FF;
-  --color-silver-200: #D9E4F5;
-  --color-silver-300: #ADC0DE;
-  --color-silver-400: #7C92B8;
-  --color-silver-500: #54688D;
-
-  --color-cobalt-300: #8EC5FF;
-  --color-cobalt-400: #5B9EFF;
-  --color-cobalt-500: #3378F6;
-  --color-cobalt-600: #245CD4;
-
-  --color-gold-300: #FBE4A2;
-  --color-gold-400: #F2C96B;
-  --color-gold-500: #D4A13E;
+  --color-bg: #0b0d10;
+  --color-surface: #111419;
+  --color-hover: #161a21;
+  --color-line: #232833;
+  --color-fg: #e6e8ec;
+  --color-muted: #8b93a1;
+  --color-accent: #3b82f6;
+  --color-ok: #22c55e;
+  --color-bad: #ef4444;
 }
 
 @layer base {
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
-    background-color: #040711;
-    color: #EAF1FF;
+    background-color: #0b0d10;
+    color: #e6e8ec;
     color-scheme: dark;
+    overflow-x: clip;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
-    text-wrap: balance;
-  }
-
-  button, a, input, select, textarea {
+  button,
+  a,
+  input,
+  select,
+  textarea {
     outline: none;
   }
 
@@ -49,8 +38,12 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #5B9EFF;
+    outline: 2px solid #3b82f6;
     outline-offset: 2px;
+  }
+
+  select {
+    color-scheme: dark;
   }
 }
 
@@ -58,105 +51,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.silver-sheen {
-  background: linear-gradient(135deg, #FFFFFF 0%, #D9E6FA 50%, #8CB8FF 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.cobalt-silver-sheen {
-  background: linear-gradient(130deg, #FFF7E0 0%, #F2C96B 34%, #A8CEFF 74%, #5B9EFF 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Midnight sapphire canvas with soft starlight-gold and cobalt horizon light */
-.cardinal-backdrop {
-  background-color: #040711;
-  background-image:
-    radial-gradient(ellipse 72% 40% at 50% -6%, rgba(51, 120, 246, 0.24), transparent 68%),
-    radial-gradient(ellipse 46% 30% at 86% 4%, rgba(242, 201, 107, 0.10), transparent 64%),
-    radial-gradient(ellipse 42% 28% at 12% 16%, rgba(91, 158, 255, 0.12), transparent 62%);
-}
-
-/* Lightweight translucent glass card */
-.cardinal-surface {
-  position: relative;
-  background: linear-gradient(165deg, rgba(16, 27, 56, 0.62) 0%, rgba(8, 14, 30, 0.72) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(196, 216, 248, 0.14);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 10px 30px -18px rgba(0, 0, 0, 0.72);
-}
-
-/* Elevated hero / featured glass stage with subtle sapphire and gold rim light */
-.cardinal-stage {
-  position: relative;
-  background:
-    radial-gradient(ellipse 75% 65% at 88% 12%, rgba(79, 142, 255, 0.18), transparent 65%),
-    radial-gradient(ellipse 52% 58% at 12% 88%, rgba(242, 201, 107, 0.09), transparent 65%),
-    linear-gradient(160deg, rgba(16, 29, 60, 0.68) 0%, rgba(7, 13, 28, 0.78) 100%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(214, 228, 252, 0.20);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
-    0 18px 42px -24px rgba(0, 0, 0, 0.82);
-}
-
-/* Luminous top rim highlight blending sapphire blue and starlight gold */
-.specular-edge {
-  position: relative;
-}
-.specular-edge::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(242, 201, 107, 0.45) 26%,
-    rgba(142, 197, 255, 0.72) 50%,
-    rgba(242, 201, 107, 0.45) 74%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
-.cardinal-interactive {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, background-color 180ms ease;
-}
-.cardinal-interactive:hover {
-  transform: translateY(-2px);
-  border-color: rgba(242, 201, 107, 0.36);
-}
-
-.btn-cardinal-primary {
-  background: linear-gradient(180deg, #4B91FA 0%, #2764DC 100%);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 248, 224, 0.32),
-    0 6px 18px -8px rgba(51, 120, 246, 0.68);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
-}
-.btn-cardinal-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 248, 224, 0.42),
-    0 8px 22px -6px rgba(79, 142, 255, 0.75);
-}
-.btn-cardinal-primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -307,7 +307,11 @@ function normalizeSeason(rawInput: unknown, fallbackId = ''): SeasonSummary {
     team_count: asOptNum(raw.team_count ?? raw.teams_count ?? (Array.isArray(raw.teams) ? raw.teams.length : undefined)),
     started_at: formatTimestamp(raw.started_at ?? raw.start_date ?? raw.created_at),
     ended_at: formatTimestamp(raw.ended_at ?? raw.end_date ?? raw.completed_at),
-    description: asOptStr(raw.description ?? (raw.champion ? `Champion: ${asStr(raw.champion)}` : undefined)),
+    champion: (() => {
+      const c = asOptStr(raw.champion);
+      return c && !isDiscordSnowflake(c) ? c : undefined;
+    })(),
+    description: asOptStr(raw.description),
     raw,
   };
 }
@@ -951,6 +955,7 @@ export interface CardinalClientConfig {
 export class CardinalClient {
   private baseUrl: string;
   private bearerToken?: string;
+  private inFlightGets = new Map<string, Promise<unknown>>();
 
   constructor(config: CardinalClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/+$/, '');
@@ -973,6 +978,7 @@ export class CardinalClient {
       throw new CardinalApiError('Cardinal API server URL is not configured.', 0);
     }
 
+    const method = options.method ?? 'GET';
     const url = new URL(`${this.baseUrl}${path}`);
     if (options.query) {
       for (const [k, v] of Object.entries(options.query)) {
@@ -982,32 +988,39 @@ export class CardinalClient {
       }
     }
 
-    const headers: Record<string, string> = {
-      Accept: 'application/json',
-    };
-    if (this.bearerToken) {
-      headers.Authorization = `Bearer ${this.bearerToken}`;
-    }
-    if (options.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
+    const key = url.toString();
+    if (method === 'GET') {
+      const existing = this.inFlightGets.get(key);
+      if (existing) return existing as Promise<T>;
     }
 
-    let response: Response;
-    try {
-      response = await fetch(url.toString(), {
-        method: options.method ?? 'GET',
-        headers,
-        credentials: 'include',
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      });
-    } catch (err) {
-      throw new CardinalApiError(
-        err instanceof Error
-          ? `Unable to reach Cardinal API (${err.message}). Verify the server URL and CORS frontend_url.`
-          : 'Unable to reach Cardinal API.',
-        0
-      );
-    }
+    const run = async (): Promise<T> => {
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+      };
+      if (this.bearerToken) {
+        headers.Authorization = `Bearer ${this.bearerToken}`;
+      }
+      if (options.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+      }
+
+      let response: Response;
+      try {
+        response = await fetch(key, {
+          method,
+          headers,
+          credentials: 'include',
+          body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        });
+      } catch (err) {
+        throw new CardinalApiError(
+          err instanceof Error
+            ? `Unable to reach Cardinal API (${err.message}). Verify the server URL and CORS frontend_url.`
+            : 'Unable to reach Cardinal API.',
+          0
+        );
+      }
 
     const contentType = response.headers.get('content-type') || '';
     let parsed: unknown = null;
@@ -1031,7 +1044,18 @@ export class CardinalClient {
       throw new CardinalApiError(message, response.status, parsed);
     }
 
-    return parsed as T;
+      return parsed as T;
+    };
+
+    if (method === 'GET') {
+      const promise = run().finally(() => {
+        this.inFlightGets.delete(key);
+      });
+      this.inFlightGets.set(key, promise);
+      return promise;
+    }
+
+    return run();
   }
 
   // --- Health, Status & Auth ---
@@ -1729,6 +1753,12 @@ export class CardinalClient {
         `/v1/seasons/${encodeURIComponent(seasonId)}/players/${encodeURIComponent(discordId)}/uuid`,
         { method: 'POST', body }
       )
+    );
+  }
+
+  async restartApi(): Promise<Record<string, unknown>> {
+    return asObj(
+      await this.request<unknown>('/v1/admin/restart', { method: 'POST' })
     );
   }
 }

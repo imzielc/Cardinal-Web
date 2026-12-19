@@ -1,10 +1,20 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CardinalApiError,
   CardinalClient,
   isNetworkError,
 } from '../api/cardinal';
-import type { HealthResponse, ServerStatus, TierPlayer, WhoAmI } from '../types/cardinal';
+import type {
+  HallOfFameEntry,
+  HealthResponse,
+  SeasonOverviewPayload,
+  SeasonsPayload,
+  ServerStatus,
+  TierPlayer,
+  TierSeasonData,
+  TierSeasonsPayload,
+  WhoAmI,
+} from '../types/cardinal';
 
 export const CARDINAL_API_URL = 'https://api.thecardinal.in';
 
@@ -15,11 +25,20 @@ export interface PlayerProfileRequest {
   preview?: TierPlayer | null;
 }
 
+export interface DataCache {
+  seasons: SeasonsPayload | null;
+  overviews: Record<string, SeasonOverviewPayload>;
+  tierSeasons: TierSeasonsPayload | null;
+  tiers: Record<string, TierSeasonData>;
+  hallOfFame: HallOfFameEntry[] | null;
+}
+
 interface CardinalContextValue {
   apiUrl: string;
   bearerToken: string;
   setBearerToken: (token: string) => void;
   client: CardinalClient;
+  cache: React.MutableRefObject<DataCache>;
   health: HealthResponse | null;
   healthError: string | null;
   checkingHealth: boolean;
@@ -62,6 +81,14 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [playerProfileRequest, setPlayerProfileRequest] = useState<PlayerProfileRequest | null>(null);
+
+  const cache = useRef<DataCache>({
+    seasons: null,
+    overviews: {},
+    tierSeasons: null,
+    tiers: {},
+    hallOfFame: null,
+  });
 
   const setBearerToken = useCallback((token: string) => {
     const cleaned = token.trim();
@@ -161,6 +188,7 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       bearerToken,
       setBearerToken,
       client,
+      cache,
       health,
       healthError,
       checkingHealth,

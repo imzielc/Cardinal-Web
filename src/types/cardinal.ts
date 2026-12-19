@@ -95,6 +95,7 @@ export interface SeasonSummary {
   team_count?: number;
   started_at?: string;
   ended_at?: string;
+  champion?: string;
   description?: string;
   raw: Record<string, unknown>;
 }

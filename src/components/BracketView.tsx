@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronDown, Trophy } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { formatMatchLabel } from '../api/cardinal';
 import type { MatchEntry, RoundEntry } from '../types/cardinal';
 
@@ -21,14 +21,14 @@ function isSideWinner(match: MatchEntry, side: 'a' | 'b'): boolean {
 
 function MatchNode({
   match,
-  highlightGold = false,
   subtitle,
+  highlight = false,
   fullWidth = false,
   onSelect,
 }: {
   match: MatchEntry;
-  highlightGold?: boolean;
   subtitle?: string;
+  highlight?: boolean;
   fullWidth?: boolean;
   onSelect: (m: MatchEntry) => void;
 }) {
@@ -42,32 +42,27 @@ function MatchNode({
     <button
       type="button"
       onClick={() => onSelect(match)}
-      className={`group ${fullWidth ? 'w-full' : 'w-[224px]'} shrink-0 rounded-xl border text-left transition-all cursor-pointer overflow-hidden ${
-        highlightGold
-          ? 'border-gold-400/45 bg-gradient-to-br from-[#16274f]/92 via-[#0d1730]/94 to-[#091124]/94 shadow-[0_10px_28px_-14px_rgba(242,201,107,0.4)] hover:border-gold-400/75'
-          : 'border-silver-300/15 bg-navy-900/78 hover:border-cobalt-400/55 hover:bg-navy-850/88'
+      className={`${fullWidth ? 'w-full' : 'w-[208px]'} shrink-0 rounded-md border text-left transition-colors cursor-pointer overflow-hidden bg-[#111419] hover:bg-[#161a21] ${
+        highlight ? 'border-[#3b82f6]/60' : 'border-[#232833] hover:border-[#3b82f6]/50'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-silver-300/10 px-3 py-1.5 text-[10px] font-medium tracking-wide text-silver-400">
+      <div className="flex items-center justify-between gap-2 border-b border-[#232833] px-2.5 py-1 text-[10px] font-medium text-[#8b93a1]">
         <span className="truncate">{label}</span>
-        {match.mvp && (
-          <span className="text-gold-300 font-semibold shrink-0">MVP</span>
-        )}
+        {match.mvp && <span className="text-[#3b82f6] shrink-0">MVP</span>}
       </div>
 
-      <div className="divide-y divide-silver-300/8">
+      <div className="divide-y divide-[#232833]">
         <div
-          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
-            aWon ? 'bg-cobalt-500/12 text-silver-100 font-semibold' : 'text-silver-300'
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs ${
+            aWon
+              ? 'border-l-2 border-[#3b82f6] bg-[#3b82f6]/[0.08] text-[#e6e8ec] font-medium'
+              : 'border-l-2 border-transparent text-[#8b93a1]'
           }`}
         >
-          <span className="flex items-center gap-1.5 min-w-0 truncate">
-            {highlightGold && aWon && <Trophy className="h-3 w-3 text-gold-300 shrink-0" />}
-            <span className="truncate">{match.team_a}</span>
-          </span>
+          <span className="truncate">{match.team_a}</span>
           <span
-            className={`font-mono tabular-nums text-xs shrink-0 ${
-              aWon ? 'text-cobalt-300 font-semibold' : 'text-silver-500'
+            className={`font-mono tabular-nums shrink-0 ${
+              aWon ? 'text-[#e6e8ec] font-semibold' : 'text-[#8b93a1]'
             }`}
           >
             {scoreA !== null && scoreA !== undefined ? scoreA : '-'}
@@ -75,17 +70,16 @@ function MatchNode({
         </div>
 
         <div
-          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
-            bWon ? 'bg-cobalt-500/12 text-silver-100 font-semibold' : 'text-silver-300'
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs ${
+            bWon
+              ? 'border-l-2 border-[#3b82f6] bg-[#3b82f6]/[0.08] text-[#e6e8ec] font-medium'
+              : 'border-l-2 border-transparent text-[#8b93a1]'
           }`}
         >
-          <span className="flex items-center gap-1.5 min-w-0 truncate">
-            {highlightGold && bWon && <Trophy className="h-3 w-3 text-gold-300 shrink-0" />}
-            <span className="truncate">{match.team_b}</span>
-          </span>
+          <span className="truncate">{match.team_b}</span>
           <span
-            className={`font-mono tabular-nums text-xs shrink-0 ${
-              bWon ? 'text-cobalt-300 font-semibold' : 'text-silver-500'
+            className={`font-mono tabular-nums shrink-0 ${
+              bWon ? 'text-[#e6e8ec] font-semibold' : 'text-[#8b93a1]'
             }`}
           >
             {scoreB !== null && scoreB !== undefined ? scoreB : '-'}
@@ -96,166 +90,93 @@ function MatchNode({
   );
 }
 
-function GrandFinalFeatured({
+function GrandFinalPanel({
   matches,
   onSelectMatch,
-  compact = false,
 }: {
   matches: MatchEntry[];
   onSelectMatch: (match: MatchEntry) => void;
-  compact?: boolean;
 }) {
-  const primary = matches[0];
-  if (!primary) return null;
+  if (matches.length === 0) return null;
 
   return (
-    <div
-      className={`cardinal-stage specular-edge rounded-2xl border border-gold-400/30 ${
-        compact ? 'p-4' : 'p-5'
-      } flex flex-col gap-3.5`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gold-400/15 border border-gold-400/30 text-gold-300 shrink-0">
-            <Trophy className="h-3.5 w-3.5" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-gold-300 leading-tight">
-              Grand Final
-            </h3>
-            <p className="text-[11px] text-silver-400 truncate">
-              {primary.status}
-            </p>
-          </div>
-        </div>
+    <div className="rounded-lg border border-[#3b82f6]/45 bg-[#111419] p-3.5 space-y-2.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[#e6e8ec]">Grand Final</span>
+        <span className="text-[#8b93a1]">{matches[0].status}</span>
       </div>
 
-      <div className="space-y-3">
-        {matches.map((match, idx) => {
-          const aWon = isSideWinner(match, 'a');
-          const bWon = isSideWinner(match, 'b');
-          const scoreA = match.score_a ?? match.series_a;
-          const scoreB = match.score_b ?? match.series_b;
-          const matchLabel = matches.length > 1 ? `Grand Final · M${idx + 1}` : undefined;
-
-          return (
-            <button
-              key={match.key}
-              type="button"
-              onClick={() => onSelectMatch(match)}
-              className="group w-full rounded-xl border border-gold-400/40 bg-gradient-to-br from-[#16274f]/95 via-[#0d1730]/95 to-[#091124]/95 p-3.5 text-left transition-all hover:border-gold-400/75 shadow-[0_12px_32px_-16px_rgba(242,201,107,0.45)] cursor-pointer"
-            >
-              {matchLabel && (
-                <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-gold-300/80">
-                  {matchLabel}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <div
-                  className={`flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 ${
-                    aWon
-                      ? 'bg-gold-400/12 text-silver-100 font-semibold border border-gold-400/25'
-                      : 'bg-navy-900/60 text-silver-300 border border-transparent'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 min-w-0 text-sm">
-                    {aWon && <Trophy className="h-3.5 w-3.5 text-gold-300 shrink-0" />}
-                    <span className="truncate">{match.team_a}</span>
-                  </span>
-                  <span
-                    className={`font-mono tabular-nums text-sm shrink-0 ${
-                      aWon ? 'text-gold-300 font-semibold' : 'text-silver-500'
-                    }`}
-                  >
-                    {scoreA !== null && scoreA !== undefined ? scoreA : '-'}
-                  </span>
-                </div>
-
-                <div
-                  className={`flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 ${
-                    bWon
-                      ? 'bg-gold-400/12 text-silver-100 font-semibold border border-gold-400/25'
-                      : 'bg-navy-900/60 text-silver-300 border border-transparent'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 min-w-0 text-sm">
-                    {bWon && <Trophy className="h-3.5 w-3.5 text-gold-300 shrink-0" />}
-                    <span className="truncate">{match.team_b}</span>
-                  </span>
-                  <span
-                    className={`font-mono tabular-nums text-sm shrink-0 ${
-                      bWon ? 'text-gold-300 font-semibold' : 'text-silver-500'
-                    }`}
-                  >
-                    {scoreB !== null && scoreB !== undefined ? scoreB : '-'}
-                  </span>
-                </div>
-              </div>
-
-              {(match.winner || match.mvp) && (
-                <div className="mt-3 pt-2.5 border-t border-silver-300/10 flex items-center justify-between gap-2 text-[11px]">
-                  <span className={match.winner ? 'text-gold-300 font-medium truncate' : 'text-silver-400'}>
-                    {match.winner ? `Champion: ${match.winner}` : match.status}
-                  </span>
-                  {match.mvp && (
-                    <span className="text-silver-300 shrink-0">
-                      MVP: <span className="text-gold-300 font-medium">{match.mvp}</span>
-                    </span>
-                  )}
-                </div>
-              )}
-            </button>
-          );
-        })}
+      <div className="space-y-2">
+        {matches.map((match, idx) => (
+          <MatchNode
+            key={match.key}
+            match={match}
+            highlight
+            fullWidth
+            subtitle={matches.length > 1 ? `Grand Final M${idx + 1}` : 'Grand Final'}
+            onSelect={onSelectMatch}
+          />
+        ))}
       </div>
-
-      <p className="text-[11px] text-silver-500 text-center">
-        Click for match details
-      </p>
     </div>
   );
 }
 
-/**
- * Pure CSS/HTML left-to-right knockout bracket columns with crisp border connector lines.
- * Each match slot uses equal flex-1 vertical tracks with zero outer gap so pair connectors
- * meet strictly at the exact midpoint of the next round's card.
- */
 function BracketColumns({
   title,
-  accentClass = 'text-cobalt-300',
   columns,
   thirdPlaceMatch,
-  showTrailingConnector = false,
+  showRoundJumps = false,
   onSelectMatch,
 }: {
   title?: string;
-  accentClass?: string;
   columns: Array<{ id: string; title: string; matches: MatchEntry[]; isFinal?: boolean }>;
   thirdPlaceMatch?: MatchEntry | null;
-  showTrailingConnector?: boolean;
+  showRoundJumps?: boolean;
   onSelectMatch: (match: MatchEntry) => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const colRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
   if (columns.length === 0) return null;
 
   const canOverlayThirdPlace = Boolean(
     thirdPlaceMatch && (columns[0]?.matches.length ?? 0) >= 4
   );
 
+  const jumpToColumn = (colId: string) => {
+    const scroller = scrollRef.current;
+    const target = colRefs.current[colId];
+    if (!scroller || !target) return;
+    scroller.scrollTo({ left: Math.max(0, target.offsetLeft - 8), behavior: 'smooth' });
+  };
+
   return (
-    <div className="space-y-4">
-      {title && (
-        <div className="flex items-center gap-3">
-          <h3 className={`font-display text-sm font-semibold uppercase tracking-wider ${accentClass}`}>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {title && (
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8b93a1]">
             {title}
           </h3>
-          <div className="h-px flex-1 bg-silver-300/12" />
-        </div>
-      )}
+        )}
+        {showRoundJumps && columns.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {columns.map((col) => (
+              <button
+                key={col.id}
+                type="button"
+                onClick={() => jumpToColumn(col.id)}
+                className="rounded border border-[#232833] bg-[#111419] px-2 py-0.5 text-[11px] text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] whitespace-nowrap cursor-pointer"
+              >
+                {col.title}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-      <div className="overflow-x-auto pb-3">
-        <div className="inline-flex items-stretch gap-0 min-w-max py-2">
+      <div ref={scrollRef} className="overflow-x-auto pb-2">
+        <div className="inline-flex items-stretch gap-0 min-w-max py-1">
           {columns.map((col, colIdx) => {
             const hasNext = colIdx < columns.length - 1;
             const nextCount = hasNext ? columns[colIdx + 1].matches.length : 0;
@@ -263,10 +184,15 @@ function BracketColumns({
             const directIntoNext = hasNext && col.matches.length === nextCount;
 
             return (
-              <div key={col.id} className="flex items-stretch">
-                {/* Column */}
+              <div
+                key={col.id}
+                ref={(el) => {
+                  colRefs.current[col.id] = el;
+                }}
+                className="flex items-stretch"
+              >
                 <div className="flex flex-col">
-                  <div className="mb-3 px-1 text-[11px] font-medium uppercase tracking-wider text-silver-400">
+                  <div className="mb-2 px-0.5 text-[11px] font-medium text-[#8b93a1]">
                     {col.title}
                   </div>
 
@@ -275,37 +201,31 @@ function BracketColumns({
                       const isPairTop = pairsIntoNext && mIdx % 2 === 0;
                       const isPairBottom = pairsIntoNext && mIdx % 2 === 1;
                       return (
-                        <div key={match.key} className="relative flex-1 flex items-center py-2">
-                          {/* Incoming stub */}
+                        <div key={match.key} className="relative flex-1 flex items-center py-1.5">
                           {colIdx > 0 && (
                             <span
                               aria-hidden="true"
-                              className="h-px w-4 bg-silver-300/24 shrink-0"
+                              className="h-px w-3.5 bg-[#232833] shrink-0"
                             />
                           )}
 
                           <MatchNode
                             match={match}
-                            highlightGold={Boolean(col.isFinal)}
-                            subtitle={
-                              col.isFinal
-                                ? 'Final'
-                                : `${col.title} · M${mIdx + 1}`
-                            }
+                            highlight={Boolean(col.isFinal)}
+                            subtitle={col.isFinal ? 'Final' : `${col.title} · M${mIdx + 1}`}
                             onSelect={onSelectMatch}
                           />
 
-                          {/* Outgoing connector lines */}
                           {hasNext && (
-                            <div className="relative w-6 self-stretch flex items-center shrink-0">
+                            <div className="relative w-5 self-stretch flex items-center shrink-0">
                               <span
                                 aria-hidden="true"
-                                className="h-px w-6 bg-silver-300/24 block"
+                                className="h-px w-5 bg-[#232833] block"
                               />
                               {pairsIntoNext && (
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute right-0 w-px bg-silver-300/24 ${
+                                  className={`absolute right-0 w-px bg-[#232833] ${
                                     isPairTop
                                       ? 'top-1/2 bottom-0'
                                       : isPairBottom
@@ -317,32 +237,18 @@ function BracketColumns({
                               {directIntoNext && (
                                 <span
                                   aria-hidden="true"
-                                  className="absolute right-0 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-cobalt-400/55"
+                                  className="absolute right-0 top-1/2 -translate-y-1/2 h-1 w-1 rounded-full bg-[#3b82f6]/60"
                                 />
                               )}
-                            </div>
-                          )}
-
-                          {/* Optional trailing feed dot leading into docked Grand Final */}
-                          {!hasNext && showTrailingConnector && (
-                            <div className="relative w-6 flex items-center shrink-0">
-                              <span
-                                aria-hidden="true"
-                                className="h-px w-5 bg-gold-400/35 block"
-                              />
-                              <span
-                                aria-hidden="true"
-                                className="h-1.5 w-1.5 rounded-full bg-gold-400/70 shrink-0"
-                              />
                             </div>
                           )}
                         </div>
                       );
                     })}
 
-                    {/* Detached standalone 3rd Place card directly underneath Final (no connector lines) */}
+                    {/* Detached standalone 3rd Place card directly below Final with NO connector lines */}
                     {col.isFinal && thirdPlaceMatch && canOverlayThirdPlace && (
-                      <div className="absolute left-4 top-[calc(50%+68px)] z-10">
+                      <div className="absolute left-3.5 top-[calc(50%+58px)] z-10">
                         <MatchNode
                           match={thirdPlaceMatch}
                           subtitle="3rd Place"
@@ -357,9 +263,8 @@ function BracketColumns({
           })}
         </div>
 
-        {/* Fallback for compact single-elim brackets (< 4 first-round matches) */}
         {thirdPlaceMatch && !canOverlayThirdPlace && (
-          <div className="mt-4 pt-4 border-t border-silver-300/10 flex justify-end">
+          <div className="mt-3 pt-3 border-t border-[#232833] flex justify-end">
             <MatchNode
               match={thirdPlaceMatch}
               subtitle="3rd Place"
@@ -372,46 +277,28 @@ function BracketColumns({
   );
 }
 
-function CollapsibleBracketSection({
+function MobileSection({
+  id,
   title,
-  accentClass,
-  columns,
-  defaultOpen = true,
-  onSelectMatch,
+  children,
 }: {
+  id?: string;
   title: string;
-  accentClass: string;
-  columns: Array<{ id: string; title: string; matches: MatchEntry[]; isFinal?: boolean }>;
-  defaultOpen?: boolean;
-  onSelectMatch: (match: MatchEntry) => void;
+  children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-
+  const [open, setOpen] = useState(true);
   return (
-    <div className="cardinal-surface rounded-2xl overflow-hidden">
+    <div id={id} className="border-t border-[#232833] pt-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left cursor-pointer hover:bg-navy-850/40 transition-colors"
+        className="w-full flex items-center justify-between text-left py-1 text-xs font-semibold uppercase tracking-wider text-[#8b93a1] hover:text-[#e6e8ec] cursor-pointer"
       >
-        <h3 className={`font-display text-sm font-semibold uppercase tracking-wider ${accentClass}`}>
-          {title}
-        </h3>
-        <ChevronDown
-          className={`h-4 w-4 text-silver-400 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
+        <span>{title}</span>
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div className="px-5 pb-5 border-t border-silver-300/10 pt-3">
-          <BracketColumns
-            columns={columns}
-            onSelectMatch={onSelectMatch}
-          />
-        </div>
-      )}
+      {open && <div className="pt-2">{children}</div>}
     </div>
   );
 }
@@ -443,60 +330,54 @@ export function BracketView({
     const gfMatches = grandFinalRounds.flatMap((r) => r.matches ?? []);
 
     return (
-      <>
-        {/* Mobile & Tablet: Grand Final hero card first, then collapsible scrollable brackets */}
-        <div className="space-y-5 xl:hidden">
+      <div className="space-y-5">
+        {/* Mobile & Tablet: Grand Final first, then collapsible Winners & Losers */}
+        <div className="space-y-4 lg:hidden">
           {gfMatches.length > 0 && (
-            <GrandFinalFeatured
-              matches={gfMatches}
-              onSelectMatch={onSelectMatch}
-              compact
-            />
+            <GrandFinalPanel matches={gfMatches} onSelectMatch={onSelectMatch} />
           )}
 
           {winnersCols.length > 0 && (
-            <CollapsibleBracketSection
-              title="Winners Bracket"
-              accentClass="text-cobalt-300"
-              columns={winnersCols}
-              defaultOpen
-              onSelectMatch={onSelectMatch}
-            />
+            <MobileSection title="Winners Bracket">
+              <BracketColumns
+                columns={winnersCols}
+                showRoundJumps
+                onSelectMatch={onSelectMatch}
+              />
+            </MobileSection>
           )}
 
           {losersCols.length > 0 && (
-            <CollapsibleBracketSection
-              title="Losers Bracket"
-              accentClass="text-silver-300"
-              columns={losersCols}
-              defaultOpen
-              onSelectMatch={onSelectMatch}
-            />
+            <MobileSection title="Losers Bracket">
+              <BracketColumns
+                columns={losersCols}
+                showRoundJumps
+                onSelectMatch={onSelectMatch}
+              />
+            </MobileSection>
           )}
         </div>
 
-        {/* Desktop: Winners & Losers on the left, Grand Final docked in prominent right column */}
-        <div className="hidden xl:grid xl:grid-cols-[minmax(0,1fr)_280px] gap-6 items-stretch">
+        {/* Desktop: Grand Final docked top-right beside Winners & Losers */}
+        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_256px] gap-6 items-start">
           <div className="min-w-0 space-y-6">
             {winnersCols.length > 0 && (
-              <div className="cardinal-surface specular-edge rounded-2xl p-6 min-w-0">
+              <div className="min-w-0 border-t border-[#232833] pt-4">
                 <BracketColumns
                   title="Winners Bracket"
-                  accentClass="text-cobalt-300"
                   columns={winnersCols}
-                  showTrailingConnector={gfMatches.length > 0}
+                  showRoundJumps
                   onSelectMatch={onSelectMatch}
                 />
               </div>
             )}
 
             {losersCols.length > 0 && (
-              <div className="cardinal-surface rounded-2xl p-6 min-w-0">
+              <div className="min-w-0 border-t border-[#232833] pt-4">
                 <BracketColumns
                   title="Losers Bracket"
-                  accentClass="text-silver-300"
                   columns={losersCols}
-                  showTrailingConnector={gfMatches.length > 0}
+                  showRoundJumps
                   onSelectMatch={onSelectMatch}
                 />
               </div>
@@ -504,31 +385,16 @@ export function BracketView({
           </div>
 
           {gfMatches.length > 0 && (
-            <div className="relative flex flex-col justify-center">
-              {/* Subtle vertical merge rail showing both brackets feed into Grand Final */}
-              {winnersCols.length > 0 && losersCols.length > 0 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -left-3 top-[22%] bottom-[22%] w-3 flex items-center"
-                >
-                  <span className="h-full w-px bg-gradient-to-b from-cobalt-400/30 via-gold-400/50 to-silver-400/30 block" />
-                  <span className="h-px w-3 bg-gold-400/50 block" />
-                </div>
-              )}
-              <div className="sticky top-24">
-                <GrandFinalFeatured
-                  matches={gfMatches}
-                  onSelectMatch={onSelectMatch}
-                />
-              </div>
+            <div className="sticky top-20 pt-4">
+              <GrandFinalPanel matches={gfMatches} onSelectMatch={onSelectMatch} />
             </div>
           )}
         </div>
-      </>
+      </div>
     );
   }
 
-  // Single Elimination (e.g. main-stage: Round of 16 -> Quarter-Finals -> Semi-Finals -> Final + detached 3rd Place)
+  // Single Elimination (main-stage: Round of 16 -> Quarter-Finals -> Semi-Finals -> Final + detached 3rd Place)
   let thirdPlaceMatch: MatchEntry | null = null;
   const singleCols = rounds
     .map((r) => {
@@ -568,12 +434,12 @@ export function BracketView({
     .filter((c) => c.matches.length > 0);
 
   return (
-    <div className="cardinal-stage specular-edge rounded-2xl p-5 sm:p-6">
+    <div className="border-t border-[#232833] pt-4">
       <BracketColumns
-        title="Knockout Bracket"
-        accentClass="text-gold-300"
+        title="Bracket"
         columns={singleCols}
         thirdPlaceMatch={thirdPlaceMatch}
+        showRoundJumps
         onSelectMatch={onSelectMatch}
       />
     </div>

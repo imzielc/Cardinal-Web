@@ -1,14 +1,28 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
+import { TableSkeleton } from './components/StateBlocks';
 import { type NavSection, TopBar } from './components/TopBar';
 import { CardinalProvider, useCardinal } from './context/CardinalContext';
-import { AdminView } from './views/AdminView';
-import { HallOfFameView } from './views/HallOfFameView';
-import { MyTeamView } from './views/MyTeamView';
-import { ServerView } from './views/ServerView';
-import { TiersView } from './views/TiersView';
-import { TournamentsView } from './views/TournamentsView';
+
+const TournamentsView = lazy(() =>
+  import('./views/TournamentsView').then((m) => ({ default: m.TournamentsView }))
+);
+const TiersView = lazy(() =>
+  import('./views/TiersView').then((m) => ({ default: m.TiersView }))
+);
+const HallOfFameView = lazy(() =>
+  import('./views/HallOfFameView').then((m) => ({ default: m.HallOfFameView }))
+);
+const ServerView = lazy(() =>
+  import('./views/ServerView').then((m) => ({ default: m.ServerView }))
+);
+const MyTeamView = lazy(() =>
+  import('./views/MyTeamView').then((m) => ({ default: m.MyTeamView }))
+);
+const AdminView = lazy(() =>
+  import('./views/AdminView').then((m) => ({ default: m.AdminView }))
+);
 
 const VALID_SECTIONS: NavSection[] = [
   'tournaments',
@@ -36,7 +50,8 @@ function CardinalShell() {
   const [selectedSeasonFromArchive, setSelectedSeasonFromArchive] = useState<string | undefined>(
     initialUrl.season
   );
-  const { user, authLoading, openAuthModal, healthError, checkConnection, checkingHealth } = useCardinal();
+  const { user, authLoading, openAuthModal, healthError, checkConnection, checkingHealth } =
+    useCardinal();
 
   const isLoggedIn = Boolean(user?.logged_in);
   const isAdmin = Boolean(isLoggedIn && user?.is_admin);
@@ -60,7 +75,10 @@ function CardinalShell() {
     if (section === 'admin' && !authLoading && !isAdmin) {
       setSection('tournaments');
     }
-  }, [section, authLoading, isAdmin]);
+    if (section === 'my-team' && !authLoading && !isLoggedIn) {
+      setSection('tournaments');
+    }
+  }, [section, authLoading, isAdmin, isLoggedIn]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -80,95 +98,69 @@ function CardinalShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#040711] cardinal-backdrop text-[#EAF1FF]">
+    <div className="min-h-screen flex flex-col bg-[#0b0d10] text-[#e6e8ec]">
       <TopBar active={section} onNavigate={navigateTo} />
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 space-y-5">
         {healthError && (
-          <div className="cardinal-surface rounded-xl border border-red-400/25 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="rounded-lg border border-[#ef4444]/35 bg-[#111419] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-red-200">Can&apos;t reach Cardinal server</p>
-              <p className="mt-0.5 text-xs text-silver-300 break-words">{healthError}</p>
+              <p className="text-xs font-medium text-[#ef4444]">Unable to reach API</p>
+              <p className="mt-0.5 text-xs text-[#8b93a1] break-words">{healthError}</p>
             </div>
             <button
               type="button"
               disabled={checkingHealth}
               onClick={() => void checkConnection().catch(() => undefined)}
-              className="btn-cardinal-primary px-4 py-2 text-xs font-medium text-white rounded-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="h-8 rounded-md border border-[#232833] bg-[#161a21] px-3 text-xs font-medium text-[#e6e8ec] hover:bg-[#1e232d] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
               {checkingHealth ? 'Checking...' : 'Retry'}
             </button>
           </div>
         )}
 
-        {section === 'tournaments' && (
-          <TournamentsView
-            initialSeasonId={selectedSeasonFromArchive}
-            onSeasonChange={setSelectedSeasonFromArchive}
-          />
-        )}
-        {section === 'tiers' && <TiersView />}
-        {section === 'hall-of-fame' && <HallOfFameView onOpenSeason={handleOpenSeason} />}
-        {section === 'server' && <ServerView />}
-        {section === 'my-team' && <MyTeamView />}
-        {isAdmin && section === 'admin' && <AdminView />}
+        <Suspense fallback={<TableSkeleton rows={6} cols={5} />}>
+          {section === 'tournaments' && (
+            <TournamentsView
+              initialSeasonId={selectedSeasonFromArchive}
+              onSeasonChange={setSelectedSeasonFromArchive}
+            />
+          )}
+          {section === 'tiers' && <TiersView />}
+          {section === 'hall-of-fame' && <HallOfFameView onOpenSeason={handleOpenSeason} />}
+          {section === 'server' && <ServerView />}
+          {isLoggedIn && section === 'my-team' && <MyTeamView />}
+          {isAdmin && section === 'admin' && <AdminView />}
+        </Suspense>
       </main>
 
-      <footer className="border-t border-silver-300/12 py-6">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-silver-500">
-          <span>Cardinal</span>
+      <footer className="border-t border-[#232833] py-4">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8b93a1]">
+          <span className="font-medium text-[#e6e8ec]">Cardinal</span>
           <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigateTo('tournaments')}
-              className="hover:text-silver-200 transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={() => navigateTo('tournaments')} className="hover:text-[#e6e8ec] cursor-pointer">
               Tournaments
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('tiers')}
-              className="hover:text-silver-200 transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={() => navigateTo('tiers')} className="hover:text-[#e6e8ec] cursor-pointer">
               Tiers
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('hall-of-fame')}
-              className="hover:text-silver-200 transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={() => navigateTo('hall-of-fame')} className="hover:text-[#e6e8ec] cursor-pointer">
               Hall of Fame
             </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('server')}
-              className="hover:text-silver-200 transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={() => navigateTo('server')} className="hover:text-[#e6e8ec] cursor-pointer">
               Server
             </button>
             {isLoggedIn && (
-              <button
-                type="button"
-                onClick={() => navigateTo('my-team')}
-                className="hover:text-silver-200 transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={() => navigateTo('my-team')} className="hover:text-[#e6e8ec] cursor-pointer">
                 My Team
               </button>
             )}
             {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigateTo('admin')}
-                className="hover:text-silver-200 transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={() => navigateTo('admin')} className="hover:text-[#e6e8ec] cursor-pointer">
                 Admin
               </button>
             )}
-            <button
-              type="button"
-              onClick={openAuthModal}
-              className="hover:text-silver-200 transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={openAuthModal} className="hover:text-[#e6e8ec] cursor-pointer">
               {isLoggedIn ? 'Account' : 'Sign In'}
             </button>
           </div>
