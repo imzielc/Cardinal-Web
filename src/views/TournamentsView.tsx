@@ -379,13 +379,12 @@ export function TournamentsView({
                 <option value="">No tournaments yet</option>
               ) : (
                 seasons.map((s) => {
-                  const suffix =
+                  const isActive = Boolean(
                     activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
-                      ? 'Active'
-                      : s.status.trim();
+                  );
                   return (
                     <option key={s.id} value={s.id}>
-                      {suffix ? `${s.name} (${suffix})` : s.name}
+                      {isActive ? `${s.name} (Active)` : s.name}
                     </option>
                   );
                 })
@@ -407,15 +406,27 @@ export function TournamentsView({
         </div>
 
         {seasonDetail && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-silver-300/12 pt-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 border-t border-silver-300/12 pt-5">
             <div>
               <p className="text-xs text-silver-500">Status</p>
               <p className="mt-1 text-sm font-semibold text-cobalt-300">{seasonDetail.status}</p>
             </div>
             <div>
-              <p className="text-xs text-silver-500">Format</p>
+              <p className="text-xs text-silver-500">Series</p>
               <p className="mt-1 text-sm font-medium text-silver-100">
-                {seasonDetail.format ?? 'Standard'}
+                {seasonDetail.series ?? '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-silver-500">Mode</p>
+              <p className="mt-1 text-sm font-medium text-silver-100">
+                {seasonDetail.mode ?? '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-silver-500">Type</p>
+              <p className="mt-1 text-sm font-medium text-silver-100">
+                {seasonDetail.type ?? '-'}
               </p>
             </div>
             <div>

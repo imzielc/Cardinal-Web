@@ -26,13 +26,25 @@ export interface HealthResponse {
   [key: string]: unknown;
 }
 
+export interface ServerPlayer {
+  account_id?: string;
+  name: string;
+  tag?: string;
+  tier?: TierGrade | string;
+  in_match?: boolean;
+  ping?: number;
+}
+
 export interface ServerStatus {
   online: boolean;
   active_tournament: string;
   tiers_enabled: boolean;
   active_tier_season: string;
   ranked_players: number;
+  party_name: string;
+  max_players: number;
   player_count: number;
+  players: ServerPlayer[];
   map: string;
   mode: string;
   active_match: string;
@@ -74,6 +86,9 @@ export interface SeasonSummary {
   raw_status?: string;
   is_active?: boolean;
   format?: string;
+  series?: string;
+  mode?: string;
+  type?: string;
   registration_open?: boolean;
   team_size?: number;
   max_teams?: number;
@@ -266,6 +281,9 @@ export interface TierPlayer {
   best_tier?: TierGrade;
   rating: number;
   peak_rating?: number;
+  next_tier?: TierGrade | string | null;
+  next_tier_threshold?: number | null;
+  next_tier_points?: number | null;
   games: number;
   wins?: number;
   losses?: number;

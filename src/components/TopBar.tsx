@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { useCardinal } from '../context/CardinalContext';
 import { CardinalLogo, DiscordAvatar } from './CardinalEmblem';
 
-export type NavSection = 'tournaments' | 'tiers' | 'hall-of-fame' | 'my-team' | 'admin';
+export type NavSection = 'tournaments' | 'tiers' | 'hall-of-fame' | 'server' | 'my-team' | 'admin';
 
 const BASE_NAV_ITEMS: Array<{ id: NavSection; label: string }> = [
   { id: 'tournaments', label: 'Tournaments' },
   { id: 'tiers', label: 'Tiers' },
   { id: 'hall-of-fame', label: 'Hall of Fame' },
+  { id: 'server', label: 'Server' },
   { id: 'my-team', label: 'My Team' },
 ];
 
@@ -48,7 +49,9 @@ export function TopBar({
           </button>
 
           {serverStatus && (
-            <span
+            <button
+              type="button"
+              onClick={() => onNavigate('server')}
               title={
                 serverStatus.online
                   ? [
@@ -62,7 +65,7 @@ export function TopBar({
                       .join(' · ')
                   : `Server offline · ${serverStatus.ranked_players} ranked players`
               }
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-silver-400 border-l border-silver-300/15 pl-3 whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-silver-400 hover:text-silver-200 transition-colors border-l border-silver-300/15 pl-3 whitespace-nowrap cursor-pointer"
             >
               <span
                 aria-hidden="true"
@@ -88,7 +91,7 @@ export function TopBar({
                   · {serverStatus.map}
                 </span>
               )}
-            </span>
+            </button>
           )}
         </div>
 

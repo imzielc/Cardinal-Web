@@ -251,10 +251,21 @@ export function TiersView() {
                       : ''}
                   </p>
                 </div>
-                <div className="flex items-baseline justify-between border-t border-silver-300/10 pt-3">
-                  <span className="font-mono tabular-nums text-2xl font-semibold cobalt-silver-sheen">
-                    {player.rating}
-                  </span>
+                <div className="flex items-baseline justify-between gap-3 border-t border-silver-300/10 pt-3">
+                  <div>
+                    <span className="font-mono tabular-nums text-2xl font-semibold cobalt-silver-sheen">
+                      {player.rating}
+                    </span>
+                    {player.tier !== 'U' &&
+                      player.tier !== 'S' &&
+                      player.next_tier &&
+                      player.next_tier_points !== null &&
+                      player.next_tier_points !== undefined && (
+                        <p className="mt-0.5 font-mono text-[11px] text-silver-400 tabular-nums">
+                          {Math.round(player.next_tier_points)} pts to {player.next_tier}
+                        </p>
+                      )}
+                  </div>
                   <span className="font-mono tabular-nums text-xs text-silver-400">
                     {player.games} games
                   </span>
@@ -416,8 +427,17 @@ export function TiersView() {
                       <td className="py-3.5 px-3 text-right font-mono tabular-nums text-xs text-silver-300">
                         {p.win_rate !== undefined ? `${p.win_rate}%` : '-'}
                       </td>
-                      <td className="py-3.5 pl-3 pr-5 text-right font-mono tabular-nums font-semibold text-silver-100">
-                        {p.rating}
+                      <td className="py-3.5 pl-3 pr-5 text-right font-mono tabular-nums">
+                        <div className="font-semibold text-silver-100">{p.rating}</div>
+                        {p.tier !== 'U' &&
+                          p.tier !== 'S' &&
+                          p.next_tier &&
+                          p.next_tier_points !== null &&
+                          p.next_tier_points !== undefined && (
+                            <div className="text-[11px] font-normal text-silver-400 whitespace-nowrap">
+                              {Math.round(p.next_tier_points)} pts to {p.next_tier}
+                            </div>
+                          )}
                       </td>
                     </tr>
                   );

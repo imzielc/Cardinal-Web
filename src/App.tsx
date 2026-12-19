@@ -6,10 +6,18 @@ import { CardinalProvider, useCardinal } from './context/CardinalContext';
 import { AdminView } from './views/AdminView';
 import { HallOfFameView } from './views/HallOfFameView';
 import { MyTeamView } from './views/MyTeamView';
+import { ServerView } from './views/ServerView';
 import { TiersView } from './views/TiersView';
 import { TournamentsView } from './views/TournamentsView';
 
-const VALID_SECTIONS: NavSection[] = ['tournaments', 'tiers', 'hall-of-fame', 'my-team', 'admin'];
+const VALID_SECTIONS: NavSection[] = [
+  'tournaments',
+  'tiers',
+  'hall-of-fame',
+  'server',
+  'my-team',
+  'admin',
+];
 
 function readUrlState(): { tab: NavSection; season?: string } {
   if (typeof window === 'undefined') return { tab: 'tournaments' };
@@ -101,6 +109,7 @@ function CardinalShell() {
         )}
         {section === 'tiers' && <TiersView />}
         {section === 'hall-of-fame' && <HallOfFameView onOpenSeason={handleOpenSeason} />}
+        {section === 'server' && <ServerView />}
         {section === 'my-team' && <MyTeamView />}
         {isAdmin && section === 'admin' && <AdminView />}
       </main>
@@ -129,6 +138,13 @@ function CardinalShell() {
               className="hover:text-silver-200 transition-colors cursor-pointer"
             >
               Hall of Fame
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('server')}
+              className="hover:text-silver-200 transition-colors cursor-pointer"
+            >
+              Server
             </button>
             {isLoggedIn && (
               <button

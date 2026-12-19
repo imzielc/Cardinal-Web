@@ -214,33 +214,56 @@ export function PlayerProfileModal() {
                   {/* Public Tier Section */}
                   {tier ? (
                     <div className="space-y-4">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs text-silver-400">
-                          <span>
-                            {tier.tier === 'U'
-                              ? 'Placement progress (max [B])'
-                              : 'Progress to [S] (1850)'}
-                          </span>
-                          <span className="font-mono tabular-nums text-silver-200">
-                            {tier.tier === 'U'
-                              ? `${Math.min(tier.calibration_games ?? tier.games, 5)} / 5`
-                              : `${tier.rating} / 1850`}
-                          </span>
+                      {tier.tier === 'U' ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs text-silver-400">
+                            <span>Placement progress (max [B])</span>
+                            <span className="font-mono tabular-nums text-silver-200">
+                              {Math.min(tier.calibration_games ?? tier.games, 5)} / 5
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-navy-950/90 border border-silver-300/10 overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{
+                                width: `${Math.min(100, ((tier.calibration_games ?? tier.games) / 5) * 100)}%`,
+                              }}
+                              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                              className={`h-full rounded-full ${getTierMeta(tier.tier).bar}`}
+                            />
+                          </div>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-navy-950/90 border border-silver-300/10 overflow-hidden">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{
-                              width:
-                                tier.tier === 'U'
-                                  ? `${Math.min(100, ((tier.calibration_games ?? tier.games) / 5) * 100)}%`
-                                  : `${Math.min(100, Math.max(8, (tier.rating / 1850) * 100))}%`,
-                            }}
-                            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                            className={`h-full rounded-full ${getTierMeta(tier.tier).bar}`}
-                          />
+                      ) : tier.tier !== 'S' &&
+                        tier.next_tier &&
+                        tier.next_tier_points !== null &&
+                        tier.next_tier_points !== undefined ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs text-silver-400">
+                            <span className="tabular-nums">
+                              {Math.round(tier.next_tier_points)} pts to {tier.next_tier}
+                            </span>
+                            <span className="font-mono tabular-nums text-silver-200">
+                              {tier.next_tier_threshold !== null && tier.next_tier_threshold !== undefined
+                                ? `${tier.rating} / ${tier.next_tier_threshold}`
+                                : `${tier.rating}`}
+                            </span>
+                          </div>
+                          {tier.next_tier_threshold !== null &&
+                            tier.next_tier_threshold !== undefined &&
+                            tier.next_tier_threshold > 0 && (
+                              <div className="h-2 w-full rounded-full bg-navy-950/90 border border-silver-300/10 overflow-hidden">
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{
+                                    width: `${Math.min(100, Math.max(4, (tier.rating / tier.next_tier_threshold) * 100))}%`,
+                                  }}
+                                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                                  className={`h-full rounded-full ${getTierMeta(tier.tier).bar}`}
+                                />
+                              </div>
+                            )}
                         </div>
-                      </div>
+                      ) : null}
 
                       <div className="grid grid-cols-3 gap-3 border-t border-silver-300/12 pt-4">
                         <div className="rounded-xl border border-silver-300/10 bg-navy-950/55 p-3">

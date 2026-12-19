@@ -293,6 +293,9 @@ function normalizeSeason(rawInput: unknown, fallbackId = ''): SeasonSummary {
     status: formatEnumLabel(rawStatusStr, 'Active'),
     raw_status: rawStatusStr.toUpperCase(),
     format: compositeFormat ?? formattedRawFormat,
+    series: formatEnumLabel(raw.series) || undefined,
+    mode: formatEnumLabel(raw.mode ?? raw.bracket_type) || undefined,
+    type: formatEnumLabel(raw.type ?? raw.team_type) || undefined,
     registration_open:
       typeof raw.registration_open === 'boolean'
         ? raw.registration_open
@@ -522,6 +525,20 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
         : kills
       : undefined);
 
+  const nextTierRaw = raw.next_tier;
+  const next_tier =
+    typeof nextTierRaw === 'string' && nextTierRaw.trim().length > 0
+      ? nextTierRaw.trim().toUpperCase()
+      : null;
+  const next_tier_threshold =
+    raw.next_tier_threshold === null || raw.next_tier_threshold === undefined
+      ? null
+      : (asOptNum(raw.next_tier_threshold) ?? null);
+  const next_tier_points =
+    raw.next_tier_points === null || raw.next_tier_points === undefined
+      ? null
+      : (asOptNum(raw.next_tier_points) ?? null);
+
   return {
     rank: asOptNum(raw.rank ?? raw.position) ?? (index !== undefined ? index + 1 : undefined),
     account_id: asStr(raw.account_id ?? raw.id ?? raw.pb_id, ''),
@@ -531,6 +548,9 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
     best_tier,
     rating: Math.round(asNum(raw.rating ?? raw.elo ?? raw.mmr ?? raw.score, 0)),
     peak_rating: asOptNum(raw.peak_rating ?? raw.peak),
+    next_tier,
+    next_tier_threshold,
+    next_tier_points,
     games,
     wins,
     losses,
@@ -1022,13 +1042,44 @@ export class CardinalClient {
 
   async getServerStatus(): Promise<ServerStatus> {
     const raw = asObj(await this.request<unknown>('/v1/server/status'));
+    const playersRaw = Array.isArray(raw.players) ? raw.players : [];
+    const players = playersRaw
+      .map((entry) => {
+        if (typeof entry === 'string') {
+          return { name: entry.trim() || 'Player' };
+        }
+        const p = asObj(entry);
+        const rawState = asStr(p.status ?? p.state ?? p.location, '').toLowerCase();
+        const inMatch =
+          typeof p.in_match === 'boolean'
+            ? p.in_match
+            : typeof p.playing === 'boolean'
+              ? p.playing
+              : rawState.includes('match') || rawState.includes('game');
+        const tierStr = asOptStr(p.tier ?? p.rank_tier)?.trim().toUpperCase();
+        const tag = asOptStr(p.tag)?.trim();
+        const pingVal = asOptNum(p.ping ?? p.ping_ms ?? p.latency);
+        return {
+          account_id: asOptStr(p.account_id ?? p.pb_id ?? p.id),
+          name: asStr(p.name ?? p.display_name ?? p.display_string ?? p.account_id, 'Player'),
+          tag: tag || undefined,
+          tier: tierStr && tierStr.length > 0 ? tierStr : undefined,
+          in_match: inMatch,
+          ping: pingVal,
+        };
+      })
+      .filter((p) => Boolean(p.name));
+
     return {
       online: Boolean(raw.online ?? false),
       active_tournament: asStr(raw.active_tournament, ''),
       tiers_enabled: Boolean(raw.tiers_enabled ?? true),
       active_tier_season: asStr(raw.active_tier_season, ''),
       ranked_players: asNum(raw.ranked_players, 0),
+      party_name: asStr(raw.party_name, ''),
+      max_players: asNum(raw.max_players, 0),
       player_count: asNum(raw.player_count, 0),
+      players,
       map: asStr(raw.map, ''),
       mode: asStr(raw.mode, ''),
       active_match: asStr(raw.active_match, ''),

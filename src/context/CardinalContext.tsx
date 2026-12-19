@@ -29,6 +29,7 @@ interface CardinalContextValue {
   authError: string | null;
   checkConnection: () => Promise<HealthResponse>;
   refreshServerStatus: () => Promise<void>;
+  updateServerStatus: (status: ServerStatus) => void;
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
   openAuthModal: () => void;
@@ -169,6 +170,7 @@ export function CardinalProvider({ children }: { children: React.ReactNode }) {
       authError,
       checkConnection,
       refreshServerStatus,
+      updateServerStatus: setServerStatus,
       refreshSession,
       logout,
       openAuthModal,
