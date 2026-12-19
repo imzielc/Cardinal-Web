@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Link2, LogOut, RefreshCw, X } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type { LinkRequestResponse } from '../types/cardinal';
 import { CardinalLogo, DiscordAvatar } from './CardinalEmblem';
 
@@ -14,6 +15,7 @@ export function AuthModal() {
     authModalOpen,
     setAuthModalOpen,
   } = useCardinal();
+  useBodyScrollLock(authModalOpen);
 
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -103,7 +105,7 @@ export function AuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 anim-fade"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 overscroll-contain anim-fade"
       onClick={() => setAuthModalOpen(false)}
     >
       <div

@@ -8,6 +8,7 @@ import {
   pickDefaultSeasonId,
 } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { BracketView } from '../components/BracketView';
 import { CardinalLogo } from '../components/CardinalEmblem';
 import { MatchResultModal } from '../components/MatchResultModal';
@@ -90,6 +91,7 @@ export function TournamentsView({
   const [teamRecord, setTeamRecord] = useState<TeamRecord | null>(null);
   const [teamDetailLoading, setTeamDetailLoading] = useState(false);
   const [teamDetailError, setTeamDetailError] = useState<string | null>(null);
+  useBodyScrollLock(Boolean(selectedTeamId));
 
   useEffect(() => {
     if (initialSeasonId && initialSeasonId !== 'seasons' && initialSeasonId !== 'active') {
@@ -1315,12 +1317,12 @@ export function TournamentsView({
       {/* Team Detail Sheet (bottom sheet on mobile, slide-over on desktop) */}
       {selectedTeamId && (
         <div
-          className="fixed inset-0 z-40 flex items-end sm:items-stretch sm:justify-end bg-black/75 anim-fade"
+          className="fixed inset-0 z-40 flex items-end sm:items-stretch sm:justify-end bg-black/75 overscroll-contain anim-fade"
           onClick={() => setSelectedTeamId(null)}
         >
           <aside
             aria-label="Team details"
-            className="w-full sm:max-w-md max-h-[88vh] sm:max-h-none surface-banner rounded-t-2xl sm:rounded-none sm:border-l sm:border-y-0 sm:border-r-0 sm:border-[#1f2636] sm:h-full overflow-y-auto p-5 space-y-5 anim-sheet pb-safe"
+            className="w-full sm:max-w-md max-h-[88vh] sm:max-h-none surface-banner rounded-t-2xl sm:rounded-none sm:border-l sm:border-y-0 sm:border-r-0 sm:border-[#1f2636] sm:h-full overflow-y-auto overscroll-contain p-5 space-y-5 anim-sheet pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#1f2636] pb-3.5">

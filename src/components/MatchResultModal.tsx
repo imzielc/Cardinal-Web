@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Award, X } from 'lucide-react';
 import { formatMatchLabel } from '../api/cardinal';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type { MatchEntry } from '../types/cardinal';
 
 export function MatchResultModal({
@@ -14,6 +15,7 @@ export function MatchResultModal({
   onSelectTeam?: (teamNameOrId: string) => void;
   onSelectPlayer?: (accountId: string) => void;
 }) {
+  useBodyScrollLock(Boolean(match));
   useEffect(() => {
     if (!match) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,7 +53,7 @@ export function MatchResultModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 anim-fade"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 overscroll-contain anim-fade"
     >
       <div
         role="dialog"
@@ -78,7 +80,7 @@ export function MatchResultModal({
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-5">
           {/* Scoreboard */}
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 pb-5 border-b border-[#1f2636]">
             <div className="min-w-0">

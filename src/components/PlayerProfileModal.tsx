@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { formatEnumLabel, isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type { PlayerProfile } from '../types/cardinal';
 import { TierMark, getTierMeta } from './StateBlocks';
 
 export function PlayerProfileModal() {
   const { client, playerProfileRequest, closePlayerProfile } = useCardinal();
+  useBodyScrollLock(Boolean(playerProfileRequest));
 
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,7 +98,7 @@ export function PlayerProfileModal() {
   return (
     <div
       onClick={closePlayerProfile}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 anim-fade"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4 overscroll-contain anim-fade"
     >
       <div
         role="dialog"
@@ -127,7 +129,7 @@ export function PlayerProfileModal() {
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-5">
           {notFoundId ? (
             <div className="py-8 text-center">
               <p className="text-sm font-medium text-[#eef1f6]">
