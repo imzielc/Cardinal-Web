@@ -203,8 +203,8 @@ export function AdminView() {
   if (!isAdmin) {
     return (
       <section className="space-y-5">
-        <div className="surface-banner rounded-xl p-5 sm:p-6">
-          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6]">
+        <div className="anim-rise surface-banner rounded-xl p-5 sm:p-6">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal inline-block">
             Admin
           </h1>
           <p className="mt-1 text-xs text-[#8a94a6]">Restricted to administrators.</p>
@@ -228,9 +228,9 @@ export function AdminView() {
 
   return (
     <section className="space-y-5">
-      <div className="surface-banner rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="anim-rise surface-banner rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal leading-tight inline-block">
             Admin
           </h1>
           <p className="mt-1 text-xs text-[#8a94a6]">

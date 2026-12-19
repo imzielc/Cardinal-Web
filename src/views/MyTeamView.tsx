@@ -261,8 +261,8 @@ export function MyTeamView() {
   if (!isLoggedIn || !user) {
     return (
       <section className="space-y-5">
-        <div className="surface-banner rounded-xl p-5 sm:p-6">
-          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6]">
+        <div className="anim-rise surface-banner rounded-xl p-5 sm:p-6">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal inline-block">
             My Team
           </h1>
           <p className="mt-1 text-xs text-[#8a94a6]">Sign in with Discord to continue.</p>
@@ -309,11 +309,11 @@ export function MyTeamView() {
 
   return (
     <section className="space-y-5">
-      <div className="surface-banner rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="anim-rise surface-banner rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <DiscordAvatar src={avatarUrl} name={displayName} size="md" />
           <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal leading-tight inline-block">
               My Team
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8a94a6]">

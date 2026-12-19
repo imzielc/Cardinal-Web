@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Award, RefreshCw, Trophy } from 'lucide-react';
+import { ArrowRight, Award, RefreshCw } from 'lucide-react';
 import { formatSeasonFormat, isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
+import { ChampionCrest } from '../components/CardinalEmblem';
 import { CardGridSkeleton, EmptyState, ErrorState } from '../components/StateBlocks';
 import type { HallOfFameEntry } from '../types/cardinal';
 
@@ -48,9 +49,9 @@ export function HallOfFameView({
 
   return (
     <section className="space-y-5">
-      <div className="surface-banner rounded-xl p-4 sm:p-6 flex items-center justify-between gap-4">
+      <div className="anim-rise surface-banner rounded-xl p-4 sm:p-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal leading-tight inline-block">
             Hall of Fame
           </h1>
           <p className="mt-1 text-xs text-[#8a94a6] tabular-nums">
@@ -75,7 +76,7 @@ export function HallOfFameView({
       ) : entries.length === 0 ? (
         <EmptyState title="No completed seasons yet" />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="anim-rise delay-1 grid grid-cols-1 md:grid-cols-2 gap-5">
           {entries.map((entry, idx) => {
             const rawFormat = formatSeasonFormat(
               entry.raw.type,
@@ -100,8 +101,8 @@ export function HallOfFameView({
             return (
               <article
                 key={`${entry.season_id}-${idx}`}
-                className={`rounded-xl overflow-hidden flex flex-col justify-between ${
-                  isMissingChamp ? 'surface-card' : 'surface-champion'
+                className={`sheen-card rounded-xl overflow-hidden flex flex-col justify-between ${
+                  isMissingChamp ? 'surface-card' : 'surface-champion sheen-gold'
                 }`}
               >
                 <div className="p-5 space-y-4">
@@ -115,15 +116,15 @@ export function HallOfFameView({
                       </p>
                     </div>
                     {!isMissingChamp && (
-                      <Trophy className="h-5 w-5 text-[#e8c16f] shrink-0 mt-0.5" />
+                      <ChampionCrest className="h-5 w-5 shrink-0 mt-0.5" />
                     )}
                   </div>
 
                   <div>
                     <p className="text-xs text-[#8a94a6]">Champion</p>
                     <h2
-                      className={`mt-1 font-display text-2xl font-bold tracking-tight leading-tight ${
-                        isMissingChamp ? 'text-[#8a94a6] text-lg' : 'text-[#e8c16f]'
+                      className={`mt-1 font-display text-2xl font-bold tracking-tight leading-tight inline-block ${
+                        isMissingChamp ? 'text-[#8a94a6] text-lg' : 'text-champion'
                       }`}
                     >
                       {isMissingChamp ? 'No champion recorded' : entry.champion_team}

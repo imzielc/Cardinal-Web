@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Award, ChevronDown, Trophy } from 'lucide-react';
+import { Award, ChevronDown } from 'lucide-react';
 import { formatMatchLabel } from '../api/cardinal';
+import { ChampionCrest } from './CardinalEmblem';
 import type { MatchEntry, RoundEntry } from '../types/cardinal';
 
 function isSideWinner(match: MatchEntry, side: 'a' | 'b'): boolean {
@@ -41,9 +42,9 @@ function MatchNode({
   const label = subtitle ?? formatMatchLabel(match.key, match.stage, match.round, match.label);
 
   const surfaceClass = gold
-    ? 'surface-champion hover:border-[#d9a441]/60'
+    ? 'sheen-card sheen-gold surface-champion hover:border-[#d9a441]/60'
     : highlight
-      ? 'surface-featured hover:border-[#3b82f6]/65'
+      ? 'sheen-card surface-featured hover:border-[#3b82f6]/65'
       : 'surface-card surface-card-hover';
 
   return (
@@ -109,10 +110,10 @@ function GrandFinalPanel({
   if (matches.length === 0) return null;
 
   return (
-    <div className="surface-champion rounded-xl p-4 space-y-3">
+    <div className="sheen-card sheen-gold surface-champion rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-display font-bold text-[#e8c16f]">
-          <Trophy className="h-3.5 w-3.5" />
+        <span className="inline-flex items-center gap-1.5 font-display font-bold text-champion">
+          <ChampionCrest className="h-3.5 w-3.5 shrink-0" />
           Grand Final
         </span>
         <span className="text-[#8a94a6]">{matches[0].status}</span>

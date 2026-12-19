@@ -77,7 +77,7 @@ export function ServerView() {
         <ErrorState message={error} onRetry={() => void loadStatus(true)} />
       ) : (
         <div
-          className={`rounded-xl p-5 sm:p-6 space-y-5 ${
+          className={`anim-rise sheen-card sheen-intro rounded-xl p-5 sm:p-6 space-y-5 ${
             status?.online ? 'surface-featured' : 'surface-card'
           }`}
         >
@@ -94,7 +94,7 @@ export function ServerView() {
                   {status?.online ? 'Online' : 'Offline'}
                 </span>
               </div>
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] truncate leading-tight">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal truncate leading-tight inline-block max-w-full">
                 {status?.party_name || 'Cardinal'}
               </h1>
               <p className="text-xs text-[#8a94a6]">{mapModeLabel}</p>
@@ -183,7 +183,7 @@ export function ServerView() {
       )}
 
       {/* Connected Players Cards */}
-      <div className="space-y-3">
+      <div className="anim-rise delay-1 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-sm font-bold text-[#eef1f6]">
             Connected Players
@@ -216,7 +216,7 @@ export function ServerView() {
                     clickable && player.account_id && openPlayerProfile(player.account_id)
                   }
                   className={`surface-card rounded-xl p-4 text-left flex items-center justify-between gap-3 ${
-                    clickable ? 'surface-card-hover cursor-pointer' : 'cursor-default'
+                    clickable ? 'sheen-card surface-card-hover cursor-pointer' : 'cursor-default'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">

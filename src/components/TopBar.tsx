@@ -68,7 +68,7 @@ export function TopBar({
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[2px] bg-[#3b82f6]"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#60a5fa] via-[#dbeafe] to-[#e8c16f]"
                   />
                 )}
               </button>
@@ -163,7 +163,7 @@ export function MobileTabBar({
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 inset-x-4 h-[2px] rounded-b bg-[#3b82f6]"
+                  className="absolute top-0 inset-x-4 h-[2px] rounded-b bg-gradient-to-r from-[#60a5fa] via-[#dbeafe] to-[#e8c16f]"
                 />
               )}
               <span className="relative">

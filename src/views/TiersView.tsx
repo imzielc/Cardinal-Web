@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Award, RefreshCw, Search, Trophy } from 'lucide-react';
+import { Award, RefreshCw, Search } from 'lucide-react';
 import { isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
+import { ChampionCrest } from '../components/CardinalEmblem';
 import {
   CardGridSkeleton,
   EmptyState,
@@ -169,10 +170,10 @@ export function TiersView() {
   return (
     <section className="space-y-5">
       {/* Banner Card */}
-      <div className="surface-banner rounded-xl p-4 sm:p-6 space-y-4">
+      <div className="anim-rise surface-banner rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal leading-tight inline-block">
               {seasonData?.season_name ||
                 (selectedTierSeason ? `Tier Season ${selectedTierSeason}` : 'Tiers')}
             </h1>
@@ -240,7 +241,7 @@ export function TiersView() {
       </div>
 
       {/* Filters Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div className="anim-rise delay-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div
           role="group"
           aria-label="Filter by tier"
@@ -310,7 +311,7 @@ export function TiersView() {
         <>
           {/* Sculpted Top 3 Podium Cards */}
           {showTop3 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch md:items-end">
+            <div className="anim-rise delay-2 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch md:items-end">
               {topThree.map((p, idx) => {
                 const rank = p.rank ?? idx + 1;
                 const isFirst = rank === 1;
@@ -331,10 +332,10 @@ export function TiersView() {
                   p.next_tier_points !== undefined;
 
                 const surfaceClass = isFirst
-                  ? 'surface-champion hover:border-[#d9a441]/60 md:order-2 md:py-6'
+                  ? 'sheen-card sheen-gold sheen-intro surface-champion hover:border-[#d9a441]/60 md:order-2 md:py-6'
                   : isSecond
-                    ? 'surface-silver hover:border-[#cbd5e1]/45 md:order-1'
-                    : 'surface-bronze hover:border-[#c89266]/45 md:order-3';
+                    ? 'sheen-card sheen-silver surface-silver hover:border-[#cbd5e1]/45 md:order-1'
+                    : 'sheen-card sheen-bronze surface-bronze hover:border-[#c89266]/45 md:order-3';
 
                 const rankAccent = isFirst
                   ? 'text-[#e8c16f]'
@@ -347,7 +348,7 @@ export function TiersView() {
                     key={`${p.account_id}-podium-${rank}`}
                     type="button"
                     onClick={() => openPlayerProfile(p.account_id, { ...p, rank })}
-                    className={`w-full rounded-xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer transition-colors ${surfaceClass}`}
+                    className={`w-full rounded-xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer ${surfaceClass}`}
                   >
                     <div className="space-y-3.5">
                       <div className="flex items-center justify-between gap-2">
@@ -355,7 +356,7 @@ export function TiersView() {
                           className={`inline-flex items-center gap-1.5 font-display text-base font-bold tabular-nums ${rankAccent}`}
                         >
                           {isFirst ? (
-                            <Trophy className="h-4 w-4 shrink-0" />
+                            <ChampionCrest className="h-4 w-4 shrink-0" />
                           ) : (
                             <Award className="h-4 w-4 shrink-0" />
                           )}
@@ -367,8 +368,8 @@ export function TiersView() {
                       <div className="flex items-end justify-between gap-3">
                         <div className="min-w-0">
                           <h2
-                            className={`font-display font-bold text-[#eef1f6] truncate leading-tight ${
-                              isFirst ? 'text-xl' : 'text-lg'
+                            className={`font-display font-bold truncate leading-tight ${
+                              isFirst ? 'text-xl text-cardinal' : 'text-lg text-[#eef1f6]'
                             }`}
                           >
                             {p.name}
@@ -383,7 +384,7 @@ export function TiersView() {
                         <div className="text-right shrink-0">
                           <div
                             className={`font-display tabular-nums font-bold leading-none ${
-                              isFirst ? 'text-3xl text-[#e8c16f]' : 'text-2xl text-[#eef1f6]'
+                              isFirst ? 'text-3xl text-champion' : 'text-2xl text-[#eef1f6]'
                             }`}
                           >
                             {p.rating}
@@ -435,7 +436,7 @@ export function TiersView() {
 
           {/* Mobile Rank Cards */}
           {listPlayers.length > 0 && (
-            <div className="sm:hidden space-y-2.5">
+            <div className="anim-rise delay-3 sm:hidden space-y-2.5">
               {listPlayers.map((p, idx) => {
                 const rowRank = p.rank ?? (showTop3 ? idx + 4 : idx + 1);
                 const isSTier = p.tier === 'S';
@@ -514,7 +515,7 @@ export function TiersView() {
 
           {/* Desktop Table */}
           {listPlayers.length > 0 && (
-            <div className="hidden sm:block surface-card rounded-xl overflow-hidden">
+            <div className="anim-rise delay-3 hidden sm:block surface-card rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>

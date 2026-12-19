@@ -111,7 +111,7 @@ function CardinalShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080a0f] text-[#eef1f6]">
+    <div className="cardinal-atmosphere min-h-screen flex flex-col text-[#eef1f6]">
       <TopBar active={section} onNavigate={navigateTo} />
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 pt-5 sm:pt-7 pb-24 md:pb-10 space-y-5">

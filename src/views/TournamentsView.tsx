@@ -10,7 +10,7 @@ import {
 import { useCardinal } from '../context/CardinalContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { BracketView } from '../components/BracketView';
-import { CardinalLogo } from '../components/CardinalEmblem';
+import { CardinalLogo, ChampionCrest } from '../components/CardinalEmblem';
 import { MatchResultModal } from '../components/MatchResultModal';
 import { CardGridSkeleton, EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
@@ -405,12 +405,12 @@ export function TournamentsView({
   return (
     <section className="space-y-5">
       {/* Crafted Season Header Card */}
-      <div className="surface-banner rounded-xl p-4 sm:p-6 space-y-4">
+      <div className="anim-rise surface-banner rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <CardinalLogo size="md" className="hidden sm:block" />
             <div className="min-w-0">
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight truncate">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal leading-tight truncate">
                 {seasonDetail?.name ?? 'Tournaments'}
               </h1>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8a94a6]">
@@ -1057,10 +1057,12 @@ export function TournamentsView({
                               key={`${p.place}-${p.team_name}`}
                               type="button"
                               onClick={() => void openTeamDetail(p.team_id || p.team_name)}
-                              className={`rounded-xl p-5 text-left space-y-2.5 cursor-pointer transition-colors ${
+                              className={`sheen-card rounded-xl p-5 text-left space-y-2.5 cursor-pointer ${
                                 isFirst
-                                  ? 'surface-champion hover:border-[#d9a441]/55'
-                                  : 'surface-card surface-card-hover'
+                                  ? 'surface-champion sheen-gold hover:border-[#d9a441]/60'
+                                  : isSecond
+                                    ? 'surface-silver sheen-silver hover:border-[#cbd5e1]/45'
+                                    : 'surface-bronze sheen-bronze hover:border-[#c89266]/45'
                               }`}
                             >
                               <div className="flex items-center justify-between">
@@ -1075,11 +1077,18 @@ export function TournamentsView({
                                 >
                                   #{p.place}
                                 </span>
-                                {isFirst && <Trophy className="h-4 w-4 text-[#e8c16f]" />}
-                                {!isFirst && <Award className="h-4 w-4 text-[#5f6b7e]" />}
+                                {isFirst ? (
+                                  <ChampionCrest className="h-4 w-4 shrink-0" />
+                                ) : (
+                                  <Award className="h-4 w-4 text-[#8a94a6]" />
+                                )}
                               </div>
                               <div>
-                                <h3 className="font-display text-lg font-bold text-[#eef1f6] truncate">
+                                <h3
+                                  className={`font-display text-lg font-bold truncate ${
+                                    isFirst ? 'text-champion' : 'text-[#eef1f6]'
+                                  }`}
+                                >
                                   {p.team_name}
                                 </h3>
                                 {p.members && p.members.length > 0 && (
