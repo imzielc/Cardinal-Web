@@ -1,5 +1,4 @@
-import { Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { Award, BarChart3, Server, Shield, Trophy, Users } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
 import { CardinalLogo, DiscordAvatar } from './CardinalEmblem';
 
@@ -13,7 +12,6 @@ export function TopBar({
   onNavigate: (section: NavSection) => void;
 }) {
   const { user, serverStatus, openAuthModal } = useCardinal();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isLoggedIn = Boolean(user?.logged_in);
   const isAdmin = Boolean(isLoggedIn && user?.is_admin);
@@ -32,43 +30,20 @@ export function TopBar({
   const avatarUrl = user?.discord_avatar || user?.avatar;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#232833] bg-[#0b0d10]">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('tournaments')}
-            className="inline-flex items-center gap-2 text-left whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <CardinalLogo size="sm" />
-            <span className="text-sm font-semibold tracking-tight text-[#e6e8ec]">
-              Cardinal
-            </span>
-          </button>
+    <header className="sticky top-0 z-30 border-b border-[#1f2636] bg-[#080a0f]/95">
+      <div className="mx-auto flex h-13 md:h-14 max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
+        <button
+          type="button"
+          onClick={() => onNavigate('tournaments')}
+          className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <CardinalLogo size="sm" />
+          <span className="font-display text-[15px] font-bold tracking-tight text-[#eef1f6]">
+            Cardinal
+          </span>
+        </button>
 
-          {serverStatus && (
-            <button
-              type="button"
-              onClick={() => onNavigate('server')}
-              title={
-                serverStatus.online
-                  ? `Online (${serverStatus.player_count} playing)`
-                  : 'Server offline'
-              }
-              className="hidden sm:inline-flex items-center gap-1.5 border-l border-[#232833] pl-3 text-xs text-[#8b93a1] hover:text-[#e6e8ec] whitespace-nowrap cursor-pointer"
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${
-                  serverStatus.online ? 'bg-[#22c55e]' : 'bg-[#ef4444]'
-                }`}
-              />
-              <span>{serverStatus.online ? 'Online' : 'Offline'}</span>
-            </button>
-          )}
-        </div>
-
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-5 h-full">
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-6 h-full">
           {navItems.map((item) => {
             const isActive = active === item.id;
             return (
@@ -76,11 +51,19 @@ export function TopBar({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`relative h-full inline-flex items-center text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  isActive ? 'text-[#e6e8ec]' : 'text-[#8b93a1] hover:text-[#e6e8ec]'
+                className={`relative h-full inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  isActive ? 'text-[#eef1f6]' : 'text-[#8a94a6] hover:text-[#eef1f6]'
                 }`}
               >
-                {item.label}
+                {item.id === 'server' && serverStatus && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      serverStatus.online ? 'bg-[#22c55e]' : 'bg-[#ef4444]'
+                    }`}
+                  />
+                )}
+                <span>{item.label}</span>
                 {isActive && (
                   <span
                     aria-hidden="true"
@@ -93,13 +76,28 @@ export function TopBar({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {isAdmin && (
+            <button
+              type="button"
+              aria-label="Admin"
+              onClick={() => onNavigate('admin')}
+              className={`md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border cursor-pointer ${
+                active === 'admin'
+                  ? 'border-[#3b82f6]/60 bg-[#3b82f6]/15 text-[#60a5fa]'
+                  : 'border-[#1f2636] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6]'
+              }`}
+            >
+              <Shield className="h-4 w-4" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={openAuthModal}
-            className={`inline-flex items-center gap-2 h-8 text-xs font-medium rounded-md whitespace-nowrap shrink-0 max-w-[160px] cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-2 h-9 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 max-w-[164px] cursor-pointer transition-colors ${
               isLoggedIn && user
-                ? 'pl-1.5 pr-2.5 border border-[#232833] bg-[#111419] text-[#e6e8ec] hover:bg-[#161a21]'
-                : 'px-3 bg-[#3b82f6] text-white hover:bg-[#2563eb]'
+                ? 'pl-1.5 pr-3 border border-[#1f2636] bg-[#0f131b] text-[#eef1f6] hover:bg-[#151b26] hover:border-[#2c364c]'
+                : 'px-4 bg-[#3b82f6] text-white hover:bg-[#2563eb]'
             }`}
           >
             {isLoggedIn && user ? (
@@ -111,57 +109,74 @@ export function TopBar({
               'Sign In'
             )}
           </button>
-
-          <button
-            type="button"
-            aria-label="Toggle menu"
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#232833] bg-[#111419] text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] cursor-pointer"
-          >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
         </div>
       </div>
-
-      {mobileMenuOpen && (
-        <nav
-          aria-label="Mobile"
-          className="md:hidden border-t border-[#232833] bg-[#111419] px-4 py-1"
-        >
-          <div className="flex flex-col divide-y divide-[#232833]">
-            {navItems.map((item) => {
-              const isActive = active === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`py-2.5 text-left text-sm font-medium cursor-pointer flex items-center justify-between ${
-                    isActive ? 'text-[#3b82f6]' : 'text-[#8b93a1] hover:text-[#e6e8ec]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {item.id === 'server' && serverStatus && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#8b93a1]">
-                      <span
-                        aria-hidden="true"
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          serverStatus.online ? 'bg-[#22c55e]' : 'bg-[#ef4444]'
-                        }`}
-                      />
-                      {serverStatus.online ? 'Online' : 'Offline'}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
     </header>
+  );
+}
+
+export function MobileTabBar({
+  active,
+  onNavigate,
+}: {
+  active: NavSection;
+  onNavigate: (section: NavSection) => void;
+}) {
+  const { user, serverStatus } = useCardinal();
+  const isLoggedIn = Boolean(user?.logged_in);
+
+  const items: Array<{ id: NavSection; label: string; icon: typeof Trophy }> = [
+    { id: 'tournaments', label: 'Events', icon: Trophy },
+    { id: 'tiers', label: 'Tiers', icon: BarChart3 },
+    { id: 'hall-of-fame', label: 'Archive', icon: Award },
+    { id: 'server', label: 'Server', icon: Server },
+    ...(isLoggedIn ? [{ id: 'my-team' as const, label: 'Team', icon: Users }] : []),
+  ];
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1f2636] bg-[#080a0f]/95 pb-safe"
+    >
+      <div
+        className={`grid h-14 items-stretch ${
+          items.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
+        }`}
+      >
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = active === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
+                isActive ? 'text-[#60a5fa]' : 'text-[#8a94a6] active:text-[#eef1f6]'
+              }`}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 inset-x-4 h-[2px] rounded-b bg-[#3b82f6]"
+                />
+              )}
+              <span className="relative">
+                <Icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.2 : 1.75} />
+                {item.id === 'server' && serverStatus && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full ${
+                      serverStatus.online ? 'bg-[#22c55e]' : 'bg-[#ef4444]'
+                    }`}
+                  />
+                )}
+              </span>
+              <span className="leading-tight whitespace-nowrap">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }

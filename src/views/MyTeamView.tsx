@@ -261,21 +261,20 @@ export function MyTeamView() {
   if (!isLoggedIn || !user) {
     return (
       <section className="space-y-5">
-        <div className="border-b border-[#232833] pb-4">
-          <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">My Team</h1>
-          <p className="mt-1 text-sm text-[#8b93a1]">
-            Sign in with Discord to manage your team or waitlist.
-          </p>
+        <div className="surface-banner rounded-xl p-5 sm:p-6">
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6]">
+            My Team
+          </h1>
+          <p className="mt-1 text-xs text-[#8a94a6]">Sign in with Discord to continue.</p>
         </div>
 
         <EmptyState
           title="Sign in required"
-          description="Sign in with Discord to view your roster and invites."
           action={
             <button
               type="button"
               onClick={openAuthModal}
-              className="h-9 px-4 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-md cursor-pointer"
+              className="h-10 px-5 text-sm font-semibold text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-lg cursor-pointer"
             >
               Sign in with Discord
             </button>
@@ -310,20 +309,22 @@ export function MyTeamView() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#232833] pb-4">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="surface-banner rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
           <DiscordAvatar src={avatarUrl} name={displayName} size="md" />
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">My Team</h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8b93a1]">
-              <span className="text-[#e6e8ec] font-medium truncate">{displayName}</span>
-              <span aria-hidden="true">/</span>
+            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+              My Team
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8a94a6]">
+              <span className="text-[#eef1f6] font-semibold truncate">{displayName}</span>
+              <span aria-hidden="true">·</span>
               {isLinked ? (
-                <span className="font-mono text-[#3b82f6] tabular-nums">
+                <span className="font-mono text-[#60a5fa] tabular-nums">
                   {user.account_id || 'Linked'}
                 </span>
               ) : (
-                <span className="text-[#8b93a1]">Account not linked</span>
+                <span>Not linked</span>
               )}
             </div>
           </div>
@@ -338,7 +339,7 @@ export function MyTeamView() {
                 setSeasonId(e.target.value);
                 void loadData(e.target.value);
               }}
-              className="h-9 rounded-md border border-[#232833] bg-[#111419] px-3 py-0 text-sm leading-none text-[#e6e8ec] focus:border-[#3b82f6] focus:outline-none"
+              className="h-10 sm:h-9 flex-1 sm:flex-initial rounded-lg border border-[#2c364c] bg-[#0f131b] px-3 py-0 text-sm leading-none text-[#eef1f6] focus:border-[#3b82f6]"
             >
               {seasons.map((s) => {
                 const isActive =
@@ -357,7 +358,7 @@ export function MyTeamView() {
             type="button"
             aria-label="Refresh team state"
             onClick={() => void loadData(seasonId, true)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#232833] bg-[#111419] text-[#8b93a1] hover:bg-[#161a21] hover:text-[#e6e8ec] cursor-pointer"
+            className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[#2c364c] bg-[#0f131b] text-[#8a94a6] hover:bg-[#151b26] hover:text-[#eef1f6] cursor-pointer shrink-0"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -366,10 +367,10 @@ export function MyTeamView() {
 
       {notice && (
         <div
-          className={`rounded-md border px-3.5 py-2.5 text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             notice.kind === 'ok'
-              ? 'border-[#22c55e]/30 bg-[#111419] text-[#22c55e]'
-              : 'border-[#ef4444]/30 bg-[#111419] text-[#ef4444]'
+              ? 'border-[#22c55e]/35 bg-[#0f131b] text-[#22c55e]'
+              : 'border-[#ef4444]/35 bg-[#0f131b] text-[#ef4444]'
           }`}
         >
           {notice.text}
@@ -377,15 +378,17 @@ export function MyTeamView() {
       )}
 
       {!isLinked && (
-        <div className="rounded-lg border border-[#232833] bg-[#111419] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="surface-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
           <div className="space-y-1">
-            <h2 className="text-sm font-medium text-[#e6e8ec]">Link BombSquad Account</h2>
-            <p className="text-xs text-[#8b93a1]">
-              Get a code and type <span className="font-mono text-[#e6e8ec]">/link &lt;code&gt;</span> in game chat.
+            <h2 className="font-display text-sm font-bold text-[#eef1f6]">
+              Link BombSquad Account
+            </h2>
+            <p className="text-xs text-[#8a94a6]">
+              Type <span className="font-mono text-[#eef1f6]">/link &lt;code&gt;</span> in game chat.
             </p>
             {linkCode && (
-              <div className="pt-1 flex items-center gap-3">
-                <span className="font-mono text-sm text-[#3b82f6] tabular-nums">
+              <div className="pt-1.5 flex items-center gap-3">
+                <span className="font-mono text-sm text-[#60a5fa] tabular-nums">
                   {linkCode.command}
                 </span>
                 <button
@@ -399,7 +402,7 @@ export function MyTeamView() {
                       // ignore
                     }
                   }}
-                  className="inline-flex items-center gap-1 text-xs text-[#8b93a1] hover:text-[#e6e8ec] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-[#8a94a6] hover:text-[#eef1f6] cursor-pointer"
                 >
                   {copiedCode ? (
                     <Check className="h-3.5 w-3.5 text-[#22c55e]" />
@@ -415,7 +418,7 @@ export function MyTeamView() {
             type="button"
             disabled={actionBusy}
             onClick={handleRequestLink}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#e6e8ec] border border-[#232833] hover:bg-[#161a21] disabled:opacity-50 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 text-xs font-semibold text-[#eef1f6] border border-[#2c364c] bg-[#151b26] hover:bg-[#1d2534] disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Link2 className="h-3.5 w-3.5" />
             Get Code
@@ -428,30 +431,28 @@ export function MyTeamView() {
       ) : loading && !myTeam ? (
         <TableSkeleton rows={5} cols={4} />
       ) : !tournamentActive ? (
-        <div className="rounded-lg border border-[#232833] bg-[#111419] px-4 py-4 text-sm text-[#8b93a1]">
-          No active tournament right now.
-        </div>
+        <EmptyState title="No active tournament right now" />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <div className="lg:col-span-2">
             {team ? (
-              <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-                <div className="border-b border-[#232833] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="surface-card rounded-xl overflow-hidden">
+                <div className="border-b border-[#1f2636] bg-[#121722] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-[#e6e8ec] truncate">
+                    <h2 className="font-display text-lg font-bold text-[#eef1f6] truncate">
                       {team.name}
                       {team.tag && (
-                        <span className="ml-2 font-mono text-xs font-normal text-[#8b93a1]">
+                        <span className="ml-2 font-mono text-xs font-normal text-[#8a94a6]">
                           [{team.tag}]
                         </span>
                       )}
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#8b93a1] tabular-nums">
+                    <p className="mt-0.5 text-xs text-[#8a94a6] tabular-nums">
                       Season {activeSeasonId || '-'}
                       {showMyTeamReadyHint && (
                         <>
                           {' '}
-                          · Needs <span className="font-mono text-[#e6e8ec]">{myTeamReadyNeeded}</span> /ready
+                          · Needs <span className="font-mono text-[#eef1f6]">{myTeamReadyNeeded}</span> /ready
                         </>
                       )}
                     </p>
@@ -460,19 +461,19 @@ export function MyTeamView() {
                   <div className="flex items-center gap-2 shrink-0">
                     {confirmAction ? (
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="text-[#8b93a1]">Confirm {confirmAction}?</span>
+                        <span className="text-[#8a94a6]">Confirm {confirmAction}?</span>
                         <button
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleLeaveOrDissolve(confirmAction)}
-                          className="h-8 px-2.5 font-medium text-white bg-[#ef4444] hover:bg-[#dc2626] rounded-md cursor-pointer"
+                          className="h-9 px-3 font-semibold text-white bg-[#ef4444] hover:bg-[#dc2626] rounded-lg cursor-pointer"
                         >
                           Yes, {confirmAction}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmAction(null)}
-                          className="h-8 px-2.5 text-[#8b93a1] hover:text-[#e6e8ec] border border-[#232833] rounded-md cursor-pointer"
+                          className="h-9 px-3 text-[#8a94a6] hover:text-[#eef1f6] border border-[#2c364c] rounded-lg cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -484,7 +485,7 @@ export function MyTeamView() {
                             type="button"
                             disabled={actionBusy}
                             onClick={() => setConfirmAction('leave')}
-                            className="h-8 px-3 text-xs font-medium text-[#8b93a1] hover:text-[#ef4444] border border-[#232833] hover:border-[#ef4444]/40 rounded-md whitespace-nowrap cursor-pointer"
+                            className="h-9 px-3.5 text-xs font-medium text-[#8a94a6] hover:text-[#ef4444] border border-[#2c364c] hover:border-[#ef4444]/40 rounded-lg whitespace-nowrap cursor-pointer"
                           >
                             Leave Team
                           </button>
@@ -494,7 +495,7 @@ export function MyTeamView() {
                             type="button"
                             disabled={actionBusy}
                             onClick={() => setConfirmAction('dissolve')}
-                            className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-[#ef4444] border border-[#ef4444]/30 hover:bg-[#ef4444]/10 rounded-md whitespace-nowrap cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#ef4444] border border-[#ef4444]/35 hover:bg-[#ef4444]/10 rounded-lg whitespace-nowrap cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             Dissolve
@@ -505,9 +506,9 @@ export function MyTeamView() {
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#232833]">
+                <div className="divide-y divide-[#1f2636]">
                   {[...team.mains, ...team.bench, ...team.pending].length === 0 ? (
-                    <div className="px-4 py-6 text-sm text-[#8b93a1]">
+                    <div className="px-5 py-6 text-sm text-[#8a94a6]">
                       No roster members loaded.
                     </div>
                   ) : (
@@ -519,21 +520,21 @@ export function MyTeamView() {
                       return (
                         <div
                           key={`${member.discord_id ?? member.name}-${idx}`}
-                          className="px-4 py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#161a21]"
+                          className="px-5 py-3.5 flex items-center justify-between gap-3 text-sm hover:bg-[#151b26] transition-colors"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span className="font-medium text-[#e6e8ec] truncate">
+                              <span className="font-display font-semibold text-[#eef1f6] truncate">
                                 {member.name}
                               </span>
-                              <span className="text-xs text-[#8b93a1] capitalize">
+                              <span className="text-xs text-[#8a94a6] capitalize">
                                 {member.role}
                               </span>
                               {member.uuid_flagged && (
                                 <span className="text-xs text-[#ef4444]">UUID flagged</span>
                               )}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-xs text-[#8b93a1] tabular-nums">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-xs text-[#8a94a6] tabular-nums">
                               {member.discord_id && <span>{member.discord_id}</span>}
                               {member.account_id && <span>{member.account_id}</span>}
                             </div>
@@ -544,7 +545,7 @@ export function MyTeamView() {
                               type="button"
                               disabled={actionBusy}
                               onClick={() => void handleKickMember(member.discord_id!, member.name)}
-                              className="inline-flex items-center gap-1 h-8 px-2.5 text-xs text-[#8b93a1] hover:text-[#ef4444] border border-[#232833] hover:border-[#ef4444]/40 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs text-[#8a94a6] hover:text-[#ef4444] border border-[#2c364c] hover:border-[#ef4444]/40 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               <UserMinus className="h-3.5 w-3.5" />
                               Kick
@@ -558,20 +559,20 @@ export function MyTeamView() {
 
                 <form
                   onSubmit={handleInvitePlayer}
-                  className="border-t border-[#232833] bg-[#0b0d10] px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+                  className="border-t border-[#1f2636] bg-[#080a0f]/60 px-5 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
                 >
                   <input
                     type="text"
                     value={inviteTarget}
                     onChange={(e) => setInviteTarget(e.target.value)}
                     placeholder="Discord ID to invite"
-                    className="h-9 flex-1 rounded-md border border-[#232833] bg-[#111419] px-3 text-sm font-mono text-[#e6e8ec] placeholder:font-sans placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
+                    className="h-10 sm:h-9 flex-1 rounded-lg border border-[#2c364c] bg-[#0f131b] px-3 text-sm font-mono text-[#eef1f6] placeholder:font-sans placeholder:text-[#8a94a6] focus:border-[#3b82f6]"
                   />
                   <select
                     aria-label="Invite role"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value as 'main' | 'bench')}
-                    className="h-9 rounded-md border border-[#232833] bg-[#111419] px-3 py-0 text-sm leading-none text-[#e6e8ec] focus:border-[#3b82f6] focus:outline-none"
+                    className="h-10 sm:h-9 rounded-lg border border-[#2c364c] bg-[#0f131b] px-3 py-0 text-sm leading-none text-[#eef1f6] focus:border-[#3b82f6]"
                   >
                     <option value="main">Main Roster</option>
                     <option value="bench">Bench</option>
@@ -579,7 +580,7 @@ export function MyTeamView() {
                   <button
                     type="submit"
                     disabled={actionBusy || !inviteTarget.trim()}
-                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-4 text-sm font-semibold text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <UserPlus className="h-4 w-4" />
                     Invite
@@ -589,18 +590,18 @@ export function MyTeamView() {
             ) : (
               <form
                 onSubmit={handleCreateTeam}
-                className="rounded-lg border border-[#232833] bg-[#111419] p-4 sm:p-5 space-y-4"
+                className="surface-card rounded-xl p-5 space-y-4"
               >
                 <div>
-                  <h2 className="text-base font-semibold text-[#e6e8ec]">Create a Team</h2>
-                  <p className="mt-0.5 text-xs text-[#8b93a1]">
-                    Register a team for Season {activeSeasonId || seasonId}.
+                  <h2 className="font-display text-lg font-bold text-[#eef1f6]">Create a Team</h2>
+                  <p className="mt-0.5 text-xs text-[#8a94a6] tabular-nums">
+                    Season {activeSeasonId || seasonId}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="sm:col-span-2">
-                    <label htmlFor="new-team-name" className="block text-xs font-medium text-[#8b93a1]">
+                    <label htmlFor="new-team-name" className="block text-xs font-medium text-[#8a94a6]">
                       Team Name
                     </label>
                     <input
@@ -610,11 +611,11 @@ export function MyTeamView() {
                       value={teamName}
                       onChange={(e) => setTeamName(e.target.value)}
                       placeholder="Enter team name"
-                      className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 text-sm text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#2c364c] bg-[#080a0f] px-3 text-sm text-[#eef1f6] placeholder:text-[#8a94a6] focus:border-[#3b82f6]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="new-team-tag" className="block text-xs font-medium text-[#8b93a1]">
+                    <label htmlFor="new-team-tag" className="block text-xs font-medium text-[#8a94a6]">
                       Tag (optional)
                     </label>
                     <input
@@ -624,7 +625,7 @@ export function MyTeamView() {
                       value={teamTag}
                       onChange={(e) => setTeamTag(e.target.value)}
                       placeholder="CRD"
-                      className="mt-1.5 h-9 w-full rounded-md border border-[#232833] bg-[#0b0d10] px-3 text-sm font-mono text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6] focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#2c364c] bg-[#080a0f] px-3 text-sm font-mono text-[#eef1f6] placeholder:text-[#8a94a6] focus:border-[#3b82f6]"
                     />
                   </div>
                 </div>
@@ -633,7 +634,7 @@ export function MyTeamView() {
                   <button
                     type="submit"
                     disabled={actionBusy || !seasonId || !teamName.trim()}
-                    className="h-9 px-4 text-sm font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 rounded-md whitespace-nowrap cursor-pointer"
+                    className="h-10 px-5 text-sm font-semibold text-white bg-[#3b82f6] hover:bg-[#2563eb] disabled:opacity-50 rounded-lg whitespace-nowrap cursor-pointer"
                   >
                     {actionBusy ? 'Creating...' : 'Create Team'}
                   </button>
@@ -643,19 +644,19 @@ export function MyTeamView() {
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-              <div className="border-b border-[#232833] px-4 py-3">
-                <h2 className="text-sm font-semibold text-[#e6e8ec]">Invites</h2>
+            <div className="surface-card rounded-xl overflow-hidden">
+              <div className="border-b border-[#1f2636] bg-[#121722] px-4 py-3">
+                <h2 className="font-display text-sm font-bold text-[#eef1f6]">Invites</h2>
               </div>
-              <div className="divide-y divide-[#232833]">
+              <div className="divide-y divide-[#1f2636]">
                 {!myTeam || myTeam.invites.length === 0 ? (
-                  <p className="px-4 py-4 text-sm text-[#8b93a1]">No invites right now.</p>
+                  <p className="px-4 py-5 text-xs text-[#8a94a6]">No invites right now.</p>
                 ) : (
                   myTeam.invites.map((inv) => (
                     <div key={inv.id} className="px-4 py-3.5 space-y-2.5">
                       <div>
-                        <p className="text-sm font-medium text-[#e6e8ec]">{inv.name}</p>
-                        <p className="text-xs text-[#8b93a1] mt-0.5 tabular-nums">
+                        <p className="font-display text-sm font-semibold text-[#eef1f6]">{inv.name}</p>
+                        <p className="text-xs text-[#8a94a6] mt-0.5 tabular-nums">
                           Season {inv.season_id || activeSeasonId || '-'}
                         </p>
                       </div>
@@ -664,7 +665,7 @@ export function MyTeamView() {
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleInviteAction(inv.id, 'accept', inv.season_id)}
-                          className="flex-1 h-8 px-3 text-xs font-medium text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-md cursor-pointer"
+                          className="flex-1 h-9 px-3 text-xs font-semibold text-white bg-[#3b82f6] hover:bg-[#2563eb] rounded-lg cursor-pointer"
                         >
                           Accept
                         </button>
@@ -672,7 +673,7 @@ export function MyTeamView() {
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleInviteAction(inv.id, 'decline', inv.season_id)}
-                          className="flex-1 h-8 px-3 text-xs font-medium text-[#8b93a1] border border-[#232833] hover:bg-[#161a21] hover:text-[#e6e8ec] rounded-md cursor-pointer"
+                          className="flex-1 h-9 px-3 text-xs font-medium text-[#8a94a6] border border-[#2c364c] hover:bg-[#151b26] hover:text-[#eef1f6] rounded-lg cursor-pointer"
                         >
                           Decline
                         </button>
@@ -683,27 +684,27 @@ export function MyTeamView() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-              <div className="border-b border-[#232833] px-4 py-3">
-                <h2 className="text-sm font-semibold text-[#e6e8ec]">Waitlist</h2>
+            <div className="surface-card rounded-xl overflow-hidden">
+              <div className="border-b border-[#1f2636] bg-[#121722] px-4 py-3">
+                <h2 className="font-display text-sm font-bold text-[#eef1f6]">Waitlist</h2>
               </div>
               <div className="px-4 py-4 space-y-3">
                 {myWaitlist?.on_waitlist ? (
                   <>
-                    <p className="text-sm text-[#e6e8ec] tabular-nums">
+                    <p className="text-sm text-[#eef1f6] tabular-nums">
                       On waitlist{myWaitlist.season_id ? ` for Season ${myWaitlist.season_id}` : ''}.
                     </p>
                     <button
                       type="button"
                       disabled={actionBusy || !(myWaitlist.season_id || seasonId)}
                       onClick={() => void handleLeaveWaitlist(myWaitlist.season_id || seasonId)}
-                      className="w-full h-8 px-3 text-xs font-medium text-[#ef4444] border border-[#ef4444]/30 hover:bg-[#ef4444]/10 rounded-md cursor-pointer"
+                      className="w-full h-9 px-3 text-xs font-semibold text-[#ef4444] border border-[#ef4444]/35 hover:bg-[#ef4444]/10 rounded-lg cursor-pointer"
                     >
                       Leave Waitlist
                     </button>
                   </>
                 ) : (
-                  <p className="text-sm text-[#8b93a1]">Not on a waitlist.</p>
+                  <p className="text-xs text-[#8a94a6]">Not on a waitlist.</p>
                 )}
               </div>
             </div>

@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { TableSkeleton } from './components/StateBlocks';
-import { type NavSection, TopBar } from './components/TopBar';
+import { MobileTabBar, type NavSection, TopBar } from './components/TopBar';
 import { CardinalProvider, useCardinal } from './context/CardinalContext';
 
 const TournamentsView = lazy(() =>
@@ -98,21 +98,21 @@ function CardinalShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0b0d10] text-[#e6e8ec]">
+    <div className="min-h-screen flex flex-col bg-[#080a0f] text-[#eef1f6]">
       <TopBar active={section} onNavigate={navigateTo} />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 space-y-5">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 pt-5 sm:pt-7 pb-24 md:pb-10 space-y-5">
         {healthError && (
-          <div className="rounded-lg border border-[#ef4444]/35 bg-[#111419] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="surface-card rounded-xl border-[#ef4444]/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[#ef4444]">Unable to reach API</p>
-              <p className="mt-0.5 text-xs text-[#8b93a1] break-words">{healthError}</p>
+              <p className="text-xs font-semibold text-[#ef4444]">Unable to reach API</p>
+              <p className="mt-0.5 text-xs text-[#8a94a6] break-words">{healthError}</p>
             </div>
             <button
               type="button"
               disabled={checkingHealth}
               onClick={() => void checkConnection().catch(() => undefined)}
-              className="h-8 rounded-md border border-[#232833] bg-[#161a21] px-3 text-xs font-medium text-[#e6e8ec] hover:bg-[#1e232d] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="h-9 rounded-lg border border-[#2c364c] bg-[#151b26] px-3.5 text-xs font-medium text-[#eef1f6] hover:bg-[#1d2534] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
               {checkingHealth ? 'Checking...' : 'Retry'}
             </button>
@@ -134,39 +134,40 @@ function CardinalShell() {
         </Suspense>
       </main>
 
-      <footer className="border-t border-[#232833] py-4">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8b93a1]">
-          <span className="font-medium text-[#e6e8ec]">Cardinal</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" onClick={() => navigateTo('tournaments')} className="hover:text-[#e6e8ec] cursor-pointer">
+      <footer className="hidden md:block border-t border-[#1f2636] py-5">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8a94a6]">
+          <span className="font-display font-semibold text-[#eef1f6]">Cardinal</span>
+          <div className="flex flex-wrap items-center gap-5">
+            <button type="button" onClick={() => navigateTo('tournaments')} className="hover:text-[#eef1f6] cursor-pointer">
               Tournaments
             </button>
-            <button type="button" onClick={() => navigateTo('tiers')} className="hover:text-[#e6e8ec] cursor-pointer">
+            <button type="button" onClick={() => navigateTo('tiers')} className="hover:text-[#eef1f6] cursor-pointer">
               Tiers
             </button>
-            <button type="button" onClick={() => navigateTo('hall-of-fame')} className="hover:text-[#e6e8ec] cursor-pointer">
+            <button type="button" onClick={() => navigateTo('hall-of-fame')} className="hover:text-[#eef1f6] cursor-pointer">
               Hall of Fame
             </button>
-            <button type="button" onClick={() => navigateTo('server')} className="hover:text-[#e6e8ec] cursor-pointer">
+            <button type="button" onClick={() => navigateTo('server')} className="hover:text-[#eef1f6] cursor-pointer">
               Server
             </button>
             {isLoggedIn && (
-              <button type="button" onClick={() => navigateTo('my-team')} className="hover:text-[#e6e8ec] cursor-pointer">
+              <button type="button" onClick={() => navigateTo('my-team')} className="hover:text-[#eef1f6] cursor-pointer">
                 My Team
               </button>
             )}
             {isAdmin && (
-              <button type="button" onClick={() => navigateTo('admin')} className="hover:text-[#e6e8ec] cursor-pointer">
+              <button type="button" onClick={() => navigateTo('admin')} className="hover:text-[#eef1f6] cursor-pointer">
                 Admin
               </button>
             )}
-            <button type="button" onClick={openAuthModal} className="hover:text-[#e6e8ec] cursor-pointer">
+            <button type="button" onClick={openAuthModal} className="hover:text-[#eef1f6] cursor-pointer">
               {isLoggedIn ? 'Account' : 'Sign In'}
             </button>
           </div>
         </div>
       </footer>
 
+      <MobileTabBar active={section} onNavigate={navigateTo} />
       <AuthModal />
       <PlayerProfileModal />
     </div>

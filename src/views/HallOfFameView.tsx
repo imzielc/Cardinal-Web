@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { ArrowRight, Award, RefreshCw, Trophy } from 'lucide-react';
 import { formatSeasonFormat, isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
-import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
+import { CardGridSkeleton, EmptyState, ErrorState } from '../components/StateBlocks';
 import type { HallOfFameEntry } from '../types/cardinal';
 
 export function HallOfFameView({
@@ -47,28 +47,35 @@ export function HallOfFameView({
   }, [loadHallOfFame]);
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">Hall of Fame</h1>
+    <section className="space-y-5">
+      <div className="surface-banner rounded-xl p-4 sm:p-6 flex items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+            Hall of Fame
+          </h1>
+          <p className="mt-1 text-xs text-[#8a94a6] tabular-nums">
+            {entries.length} completed {entries.length === 1 ? 'season' : 'seasons'}
+          </p>
+        </div>
+
         <button
           type="button"
           aria-label="Refresh Hall of Fame"
           onClick={() => void loadHallOfFame(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#232833] bg-[#111419] px-3 text-xs font-medium text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] cursor-pointer"
+          className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[#2c364c] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6] hover:bg-[#151b26] cursor-pointer shrink-0"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {error ? (
         <ErrorState message={error} onRetry={() => void loadHallOfFame(true)} />
       ) : loading && entries.length === 0 ? (
-        <TableSkeleton rows={4} cols={4} />
+        <CardGridSkeleton count={4} />
       ) : entries.length === 0 ? (
         <EmptyState title="No completed seasons yet" />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {entries.map((entry, idx) => {
             const rawFormat = formatSeasonFormat(
               entry.raw.type,
@@ -93,67 +100,100 @@ export function HallOfFameView({
             return (
               <article
                 key={`${entry.season_id}-${idx}`}
-                className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden flex flex-col justify-between"
+                className={`rounded-xl overflow-hidden flex flex-col justify-between ${
+                  isMissingChamp ? 'surface-card' : 'surface-champion'
+                }`}
               >
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#8b93a1]">
-                    <span className="font-medium text-[#e6e8ec]">{entry.season_name}</span>
-                    <span className="font-mono tabular-nums">{entry.date || rawFormat || ''}</span>
+                <div className="p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="font-display text-sm font-bold text-[#eef1f6]">
+                        {entry.season_name}
+                      </p>
+                      <p className="text-xs text-[#8a94a6] truncate">
+                        {[rawFormat, entry.date].filter(Boolean).join(' · ') || 'Tournament'}
+                      </p>
+                    </div>
+                    {!isMissingChamp && (
+                      <Trophy className="h-5 w-5 text-[#e8c16f] shrink-0 mt-0.5" />
+                    )}
                   </div>
 
-                  {rawFormat && entry.date && (
-                    <p className="text-xs text-[#8b93a1]">{rawFormat}</p>
-                  )}
-
                   <div>
-                    <p className="text-[11px] uppercase tracking-wider text-[#8b93a1]">Champion</p>
+                    <p className="text-xs text-[#8a94a6]">Champion</p>
                     <h2
-                      className={`mt-0.5 text-lg font-semibold ${
-                        isMissingChamp ? 'text-[#8b93a1]' : 'text-[#e6e8ec]'
+                      className={`mt-1 font-display text-2xl font-bold tracking-tight leading-tight ${
+                        isMissingChamp ? 'text-[#8a94a6] text-lg' : 'text-[#e8c16f]'
                       }`}
                     >
                       {isMissingChamp ? 'No champion recorded' : entry.champion_team}
                     </h2>
                     {entry.champion_members.length > 0 && (
-                      <p className="mt-0.5 text-xs text-[#8b93a1]">
-                        {entry.champion_members.join(', ')}
+                      <p className="mt-1.5 text-xs text-[#8a94a6]">
+                        {entry.champion_members.join(' · ')}
                       </p>
                     )}
                   </div>
 
                   {top4.length > 0 ? (
-                    <div className="divide-y divide-[#232833] border-t border-[#232833] text-xs">
+                    <div className="divide-y divide-[#1f2636] border-t border-[#1f2636] pt-1 text-xs">
                       {top4.map((p) => (
-                        <div key={`${p.rank}-${p.team}`} className="py-1.5 flex items-center gap-3">
+                        <div key={`${p.rank}-${p.team}`} className="py-2 flex items-center gap-3">
                           <span
-                            className={`font-mono tabular-nums w-6 shrink-0 ${
-                              p.rank === 1 ? 'text-[#3b82f6] font-semibold' : 'text-[#8b93a1]'
+                            className={`font-mono tabular-nums font-semibold w-6 shrink-0 ${
+                              p.rank === 1
+                                ? 'text-[#e8c16f]'
+                                : p.rank === 2
+                                  ? 'text-[#cbd5e1]'
+                                  : p.rank === 3
+                                    ? 'text-[#b59272]'
+                                    : 'text-[#8a94a6]'
                             }`}
                           >
                             #{p.rank}
                           </span>
-                          <span className="text-[#e6e8ec] truncate">{p.team}</span>
+                          <span className="font-medium text-[#eef1f6] truncate">{p.team}</span>
                         </div>
                       ))}
                     </div>
-                  ) : (entry.runner_up || entry.third_place) ? (
-                    <div className="border-t border-[#232833] pt-2.5 text-xs text-[#8b93a1] space-y-1">
-                      {entry.runner_up && <p>#2 {entry.runner_up}</p>}
-                      {entry.third_place && <p>#3 {entry.third_place}</p>}
+                  ) : entry.runner_up || entry.third_place ? (
+                    <div className="divide-y divide-[#1f2636] border-t border-[#1f2636] pt-1 text-xs">
+                      {entry.runner_up && (
+                        <div className="py-2 flex items-center gap-3">
+                          <span className="font-mono tabular-nums font-semibold w-6 text-[#cbd5e1]">
+                            #2
+                          </span>
+                          <span className="text-[#eef1f6] truncate">{entry.runner_up}</span>
+                        </div>
+                      )}
+                      {entry.third_place && (
+                        <div className="py-2 flex items-center gap-3">
+                          <span className="font-mono tabular-nums font-semibold w-6 text-[#b59272]">
+                            #3
+                          </span>
+                          <span className="text-[#eef1f6] truncate">{entry.third_place}</span>
+                        </div>
+                      )}
                     </div>
                   ) : null}
                 </div>
 
-                <div className="border-t border-[#232833] px-4 py-2.5 flex items-center justify-between text-xs">
-                  <span className="text-[#8b93a1]">
-                    {entry.mvp ? `MVP: ${entry.mvp}` : ''}
+                <div className="border-t border-[#1f2636] bg-[#080a0f]/45 px-5 py-3 flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-[#8a94a6] truncate">
+                    {entry.mvp ? (
+                      <>
+                        <Award className="h-3.5 w-3.5 text-[#e8c16f] shrink-0" />
+                        <span className="truncate">MVP {entry.mvp}</span>
+                      </>
+                    ) : null}
                   </span>
                   <button
                     type="button"
                     onClick={() => onOpenSeason(entry.season_id)}
-                    className="font-medium text-[#3b82f6] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#60a5fa] hover:text-[#93c5fd] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    View Season
+                    <span>View Season</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </article>

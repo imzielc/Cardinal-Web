@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpDown, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowUpDown, Award, RefreshCw, Search, Trophy, X } from 'lucide-react';
 import {
   formatMatchLabel,
   isDiscordSnowflake,
@@ -9,8 +9,9 @@ import {
 } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
 import { BracketView } from '../components/BracketView';
+import { CardinalLogo } from '../components/CardinalEmblem';
 import { MatchResultModal } from '../components/MatchResultModal';
-import { EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
+import { CardGridSkeleton, EmptyState, ErrorState, TableSkeleton } from '../components/StateBlocks';
 import type {
   GroupTable,
   MatchEntry,
@@ -84,7 +85,6 @@ export function TournamentsView({
     dir: 'desc',
   });
 
-  // Team detail drawer state
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [teamDetail, setTeamDetail] = useState<TeamSummary | null>(null);
   const [teamRecord, setTeamRecord] = useState<TeamRecord | null>(null);
@@ -123,7 +123,12 @@ export function TournamentsView({
         setSeasons(data.seasons);
         setActiveSeasonId(data.active_season);
         setSelectedSeasonId((prev) => {
-          if (prev && prev !== 'seasons' && prev !== 'active' && data.seasons.some((s) => s.id === prev)) {
+          if (
+            prev &&
+            prev !== 'seasons' &&
+            prev !== 'active' &&
+            data.seasons.some((s) => s.id === prev)
+          ) {
             return prev;
           }
           return pickDefaultSeasonId(data);
@@ -140,7 +145,12 @@ export function TournamentsView({
         setSeasons(data.seasons);
         setActiveSeasonId(data.active_season);
         setSelectedSeasonId((prev) => {
-          if (prev && prev !== 'seasons' && prev !== 'active' && data.seasons.some((s) => s.id === prev)) {
+          if (
+            prev &&
+            prev !== 'seasons' &&
+            prev !== 'active' &&
+            data.seasons.some((s) => s.id === prev)
+          ) {
             return prev;
           }
           return pickDefaultSeasonId(data);
@@ -233,7 +243,8 @@ export function TournamentsView({
     () =>
       SEASON_TABS.filter((t) => {
         if (t.id === 'group-stage') return groups.length > 0;
-        if (t.id === 'waitlist') return waitlist.length > 0 || Boolean(seasonDetail?.registration_open);
+        if (t.id === 'waitlist')
+          return waitlist.length > 0 || Boolean(seasonDetail?.registration_open);
         return true;
       }),
     [groups.length, waitlist.length, seasonDetail?.registration_open]
@@ -337,15 +348,34 @@ export function TournamentsView({
     const topKills = [...stats].sort((a, b) => b.kills - a.kills)[0];
     const topKd = [...stats].sort((a, b) => b.kd - a.kd)[0];
     const items = [
-      { label: 'Top Score', player: topScore.name, accountId: topScore.account_id, value: String(topScore.score) },
-      { label: 'Top Kills', player: topKills.name, accountId: topKills.account_id, value: String(topKills.kills) },
-      { label: 'Top K/D', player: topKd.name, accountId: topKd.account_id, value: topKd.kd.toFixed(2) },
+      {
+        label: 'Top Score',
+        player: topScore.name,
+        team: topScore.team,
+        accountId: topScore.account_id,
+        value: String(topScore.score),
+      },
+      {
+        label: 'Top Kills',
+        player: topKills.name,
+        team: topKills.team,
+        accountId: topKills.account_id,
+        value: String(topKills.kills),
+      },
+      {
+        label: 'Top K/D',
+        player: topKd.name,
+        team: topKd.team,
+        accountId: topKd.account_id,
+        value: topKd.kd.toFixed(2),
+      },
     ];
     if (hasAnyObjectives) {
       const topObj = [...stats].sort((a, b) => b.objectives - a.objectives)[0];
       items.push({
         label: 'Top Objectives',
         player: topObj.name,
+        team: topObj.team,
         accountId: topObj.account_id,
         value: String(topObj.objectives),
       });
@@ -363,111 +393,156 @@ export function TournamentsView({
 
   const championName =
     seasonDetail?.champion ||
-    (seasonDetail?.raw_status === 'COMPLETED' ? placements.find((p) => p.place === 1)?.team_name : undefined);
+    (seasonDetail?.raw_status === 'COMPLETED'
+      ? placements.find((p) => p.place === 1)?.team_name
+      : undefined);
+
+  const podium = placements.filter((p) => p.place >= 1 && p.place <= 3).slice(0, 3);
+  const restPlacements = placements.filter((p) => p.place > 3);
 
   return (
     <section className="space-y-5">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">
-            {seasonDetail?.name ?? 'Tournaments'}
-          </h1>
-          {seasonDetail?.started_at && (
-            <p className="text-xs text-[#8b93a1] font-mono tabular-nums mt-0.5">
-              Started {seasonDetail.started_at}
-            </p>
-          )}
+      {/* Crafted Season Header Card */}
+      <div className="surface-banner rounded-xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <CardinalLogo size="md" className="hidden sm:block" />
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight truncate">
+                {seasonDetail?.name ?? 'Tournaments'}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8a94a6]">
+                {seasonDetail?.status && (
+                  <span
+                    className={`font-medium ${
+                      seasonDetail.raw_status === 'COMPLETED'
+                        ? 'text-[#22c55e]'
+                        : seasonDetail.raw_status === 'IN_PROGRESS'
+                          ? 'text-[#60a5fa]'
+                          : 'text-[#eef1f6]'
+                    }`}
+                  >
+                    {seasonDetail.status}
+                  </span>
+                )}
+                {seasonDetail?.started_at && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">Started {seasonDetail.started_at}</span>
+                  </>
+                )}
+                {championName && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-[#e8c16f] font-medium">
+                      <Trophy className="h-3 w-3" />
+                      {championName}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="season-select" className="sr-only">
+              Season
+            </label>
+            <select
+              id="season-select"
+              value={selectedSeasonId}
+              onChange={(e) => setSelectedSeasonId(e.target.value)}
+              disabled={seasonsLoading || seasons.length === 0}
+              className="h-10 sm:h-9 flex-1 sm:flex-initial sm:min-w-[160px] rounded-lg border border-[#2c364c] bg-[#0f131b] px-3 py-0 text-sm leading-none text-[#eef1f6] focus:border-[#3b82f6]"
+            >
+              {seasons.length === 0 ? (
+                <option value="">No seasons</option>
+              ) : (
+                seasons.map((s) => {
+                  const isActive = Boolean(
+                    activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
+                  );
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {isActive ? `${s.name} (Active)` : s.name}
+                    </option>
+                  );
+                })
+              )}
+            </select>
+
+            <button
+              type="button"
+              aria-label="Refresh"
+              onClick={() => {
+                void loadSeasons(true);
+                void loadSeasonOverview(true);
+              }}
+              className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[#2c364c] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6] hover:bg-[#151b26] shrink-0 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${seasonsLoading || tabLoading ? 'animate-spin' : ''}`}
+              />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <label htmlFor="season-select" className="sr-only">
-            Season
-          </label>
-          <select
-            id="season-select"
-            value={selectedSeasonId}
-            onChange={(e) => setSelectedSeasonId(e.target.value)}
-            disabled={seasonsLoading || seasons.length === 0}
-            className="h-9 min-w-[150px] rounded-md border border-[#232833] bg-[#111419] px-3 py-0 text-sm leading-normal text-[#e6e8ec] focus:border-[#3b82f6]"
-          >
-            {seasons.length === 0 ? (
-              <option value="">No seasons</option>
-            ) : (
-              seasons.map((s) => {
-                const isActive = Boolean(
-                  activeSeasonId && activeSeasonId !== '0' && s.id === activeSeasonId
-                );
-                return (
-                  <option key={s.id} value={s.id}>
-                    {isActive ? `${s.name} (Active)` : s.name}
-                  </option>
-                );
-              })
-            )}
-          </select>
-
-          <button
-            type="button"
-            aria-label="Refresh"
-            onClick={() => {
-              void loadSeasons(true);
-              void loadSeasonOverview(true);
-            }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#232833] bg-[#111419] text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] shrink-0 cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${seasonsLoading || tabLoading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        {/* Metadata Bar */}
+        {seasonDetail && (
+          <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3 border-t border-[#1f2636] pt-4 text-xs">
+            <div>
+              <dt className="text-[#8a94a6]">Status</dt>
+              <dd
+                className={`mt-1 font-semibold ${
+                  seasonDetail.raw_status === 'COMPLETED' ? 'text-[#22c55e]' : 'text-[#eef1f6]'
+                }`}
+              >
+                {seasonDetail.status}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[#8a94a6]">Series</dt>
+              <dd className="mt-1 font-semibold text-[#eef1f6]">{seasonDetail.series ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-[#8a94a6]">Mode</dt>
+              <dd className="mt-1 font-semibold text-[#eef1f6]">{seasonDetail.mode ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-[#8a94a6]">Type</dt>
+              <dd className="mt-1 font-semibold text-[#eef1f6]">{seasonDetail.type ?? '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-[#8a94a6]">Teams</dt>
+              <dd className="mt-1 font-mono tabular-nums font-semibold text-[#eef1f6]">
+                {seasonDetail.team_count ?? teams.length}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[#8a94a6]">Champion</dt>
+              <dd
+                className={`mt-1 font-semibold truncate ${
+                  championName ? 'text-[#e8c16f]' : 'text-[#8a94a6]'
+                }`}
+              >
+                {championName ?? '-'}
+              </dd>
+            </div>
+          </dl>
+        )}
       </div>
-
-      {/* Flat Metadata Strip */}
-      {seasonDetail && (
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3 rounded-lg border border-[#232833] bg-[#111419] px-4 py-3 text-xs">
-          <div>
-            <dt className="text-[#8b93a1]">Status</dt>
-            <dd className={`mt-0.5 font-medium ${seasonDetail.raw_status === 'COMPLETED' ? 'text-[#22c55e]' : 'text-[#e6e8ec]'}`}>
-              {seasonDetail.status}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#8b93a1]">Series</dt>
-            <dd className="mt-0.5 font-medium text-[#e6e8ec]">{seasonDetail.series ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-[#8b93a1]">Mode</dt>
-            <dd className="mt-0.5 font-medium text-[#e6e8ec]">{seasonDetail.mode ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-[#8b93a1]">Type</dt>
-            <dd className="mt-0.5 font-medium text-[#e6e8ec]">{seasonDetail.type ?? '-'}</dd>
-          </div>
-          <div>
-            <dt className="text-[#8b93a1]">Teams</dt>
-            <dd className="mt-0.5 font-mono tabular-nums font-medium text-[#e6e8ec]">
-              {seasonDetail.team_count ?? teams.length}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[#8b93a1]">Champion</dt>
-            <dd className="mt-0.5 font-medium text-[#e6e8ec] truncate">
-              {championName ?? '-'}
-            </dd>
-          </div>
-        </dl>
-      )}
 
       {seasonsError ? (
         <ErrorState message={seasonsError} onRetry={() => void loadSeasons(true)} />
       ) : seasonsLoading && seasons.length === 0 ? (
-        <TableSkeleton rows={5} cols={4} />
+        <CardGridSkeleton count={4} />
       ) : seasons.length === 0 ? (
         <EmptyState title="No tournaments yet" />
       ) : (
         <>
           {/* Sub-tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#232833]">
-            <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#1f2636]">
+            <div className="flex items-center gap-5 overflow-x-auto pb-0 -mb-px">
               {visibleTabs.map((t) => {
                 const isActive = activeTab === t.id;
                 return (
@@ -475,8 +550,8 @@ export function TournamentsView({
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
-                    className={`relative pb-2.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      isActive ? 'text-[#e6e8ec]' : 'text-[#8b93a1] hover:text-[#e6e8ec]'
+                    className={`relative pb-3 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      isActive ? 'text-[#eef1f6]' : 'text-[#8a94a6] hover:text-[#eef1f6]'
                     }`}
                   >
                     {t.label}
@@ -491,16 +566,16 @@ export function TournamentsView({
               })}
             </div>
 
-            <div className="flex items-center gap-2 pb-2 sm:pb-1.5">
+            <div className="flex items-center gap-2 pb-2.5 sm:pb-2">
               {activeTab === 'matches' && (
-                <div className="inline-flex rounded-md border border-[#232833] bg-[#111419] p-0.5 text-xs">
+                <div className="inline-flex rounded-lg border border-[#1f2636] bg-[#0f131b] p-0.5 text-xs shrink-0">
                   <button
                     type="button"
                     onClick={() => setMatchLayout('bracket')}
-                    className={`px-2.5 py-1 rounded-sm cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                       matchLayout === 'bracket'
-                        ? 'bg-[#161a21] text-[#e6e8ec] font-medium'
-                        : 'text-[#8b93a1] hover:text-[#e6e8ec]'
+                        ? 'bg-[#151b26] text-[#eef1f6] font-semibold'
+                        : 'text-[#8a94a6] hover:text-[#eef1f6]'
                     }`}
                   >
                     Bracket
@@ -508,10 +583,10 @@ export function TournamentsView({
                   <button
                     type="button"
                     onClick={() => setMatchLayout('table')}
-                    className={`px-2.5 py-1 rounded-sm cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md cursor-pointer transition-colors ${
                       matchLayout === 'table'
-                        ? 'bg-[#161a21] text-[#e6e8ec] font-medium'
-                        : 'text-[#8b93a1] hover:text-[#e6e8ec]'
+                        ? 'bg-[#151b26] text-[#eef1f6] font-semibold'
+                        : 'text-[#8a94a6] hover:text-[#eef1f6]'
                     }`}
                   >
                     Table
@@ -522,8 +597,8 @@ export function TournamentsView({
               {((activeTab === 'matches' && matchLayout === 'table') ||
                 activeTab === 'teams' ||
                 activeTab === 'stats') && (
-                <div className="relative flex-1 sm:w-52">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#8b93a1]" />
+                <div className="relative flex-1 sm:w-56">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#8a94a6]" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -535,7 +610,7 @@ export function TournamentsView({
                           ? 'Search teams...'
                           : 'Search players...'
                     }
-                    className="h-8 w-full rounded-md border border-[#232833] bg-[#111419] pl-8 pr-2.5 text-xs text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6]"
+                    className="h-9 w-full rounded-lg border border-[#1f2636] bg-[#0f131b] pl-9 pr-3 text-xs text-[#eef1f6] placeholder:text-[#8a94a6] focus:border-[#3b82f6]"
                   />
                 </div>
               )}
@@ -552,14 +627,14 @@ export function TournamentsView({
               {activeTab === 'matches' && (
                 <div className="space-y-4">
                   {matchLayout === 'table' && roundNames.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                       <button
                         type="button"
                         onClick={() => setRoundFilter('all')}
-                        className={`px-2.5 py-1 text-xs rounded-md border cursor-pointer ${
+                        className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 cursor-pointer ${
                           roundFilter === 'all'
-                            ? 'border-[#3b82f6] bg-[#3b82f6]/10 text-[#e6e8ec]'
-                            : 'border-[#232833] bg-[#111419] text-[#8b93a1] hover:text-[#e6e8ec]'
+                            ? 'border-[#3b82f6]/60 bg-[#3b82f6]/15 text-[#eef1f6]'
+                            : 'border-[#1f2636] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6]'
                         }`}
                       >
                         All Rounds
@@ -569,10 +644,10 @@ export function TournamentsView({
                           key={name}
                           type="button"
                           onClick={() => setRoundFilter(name)}
-                          className={`px-2.5 py-1 text-xs rounded-md border cursor-pointer ${
+                          className={`px-3 py-1.5 text-xs font-medium rounded-lg border whitespace-nowrap shrink-0 cursor-pointer ${
                             roundFilter === name
-                              ? 'border-[#3b82f6] bg-[#3b82f6]/10 text-[#e6e8ec]'
-                              : 'border-[#232833] bg-[#111419] text-[#8b93a1] hover:text-[#e6e8ec]'
+                              ? 'border-[#3b82f6]/60 bg-[#3b82f6]/15 text-[#eef1f6]'
+                              : 'border-[#1f2636] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6]'
                           }`}
                         >
                           {name}
@@ -588,66 +663,152 @@ export function TournamentsView({
                   ) : filteredMatches.length === 0 ? (
                     <EmptyState title="No matches found" />
                   ) : (
-                    <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                              <th className="py-2.5 pl-4 pr-3">Match</th>
-                              <th className="py-2.5 px-3 hidden sm:table-cell">Round</th>
-                              <th className="py-2.5 px-3">Matchup</th>
-                              <th className="py-2.5 px-3 text-right">Score</th>
-                              <th className="py-2.5 pl-3 pr-4 text-right hidden md:table-cell">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#232833] text-sm">
-                            {filteredMatches.map((m) => {
-                              const aWon = Boolean(
-                                m.winner && (m.winner === m.team_a || m.winner_idx === 0 || m.winner === m.team_a_id)
-                              );
-                              const bWon = Boolean(
-                                m.winner && (m.winner === m.team_b || m.winner_idx === 1 || m.winner === m.team_b_id)
-                              );
-                              const sA = m.score_a ?? m.series_a;
-                              const sB = m.score_b ?? m.series_b;
-                              return (
-                                <tr
-                                  key={m.key}
-                                  onClick={() => setSelectedMatch(m)}
-                                  className="hover:bg-[#161a21] cursor-pointer"
-                                >
-                                  <td className="py-2.5 pl-4 pr-3 text-xs text-[#8b93a1] whitespace-nowrap">
-                                    {formatMatchLabel(m.key, m.stage, m.round, m.label)}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-xs text-[#8b93a1] whitespace-nowrap hidden sm:table-cell">
-                                    {m.round || m.group || '-'}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-xs sm:text-sm">
-                                    <span className={aWon ? 'font-medium text-[#e6e8ec]' : 'text-[#8b93a1]'}>
-                                      {m.team_a}
-                                    </span>
-                                    <span className="mx-1.5 text-[#8b93a1]">vs</span>
-                                    <span className={bWon ? 'font-medium text-[#e6e8ec]' : 'text-[#8b93a1]'}>
-                                      {m.team_b}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#e6e8ec] whitespace-nowrap">
-                                    {sA !== null && sA !== undefined && sB !== null && sB !== undefined
-                                      ? `${sA} - ${sB}`
-                                      : '-'}
-                                  </td>
-                                  <td className="py-2.5 pl-3 pr-4 text-right text-xs whitespace-nowrap hidden md:table-cell">
-                                    <span className={m.winner ? 'text-[#22c55e]' : 'text-[#8b93a1]'}>
-                                      {m.status}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                    <>
+                      {/* Mobile match cards */}
+                      <div className="sm:hidden space-y-2.5">
+                        {filteredMatches.map((m) => {
+                          const aWon = Boolean(
+                            m.winner &&
+                              (m.winner === m.team_a ||
+                                m.winner_idx === 0 ||
+                                m.winner === m.team_a_id)
+                          );
+                          const bWon = Boolean(
+                            m.winner &&
+                              (m.winner === m.team_b ||
+                                m.winner_idx === 1 ||
+                                m.winner === m.team_b_id)
+                          );
+                          const sA = m.score_a ?? m.series_a;
+                          const sB = m.score_b ?? m.series_b;
+                          return (
+                            <button
+                              key={m.key}
+                              type="button"
+                              onClick={() => setSelectedMatch(m)}
+                              className="w-full surface-card surface-card-hover rounded-xl p-3.5 text-left space-y-2 cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between text-[11px] text-[#8a94a6]">
+                                <span>{formatMatchLabel(m.key, m.stage, m.round, m.label)}</span>
+                                <span className={m.winner ? 'text-[#22c55e]' : ''}>
+                                  {m.status}
+                                </span>
+                              </div>
+                              <div className="space-y-1 text-sm">
+                                <div className="flex items-center justify-between">
+                                  <span
+                                    className={
+                                      aWon ? 'font-semibold text-[#eef1f6]' : 'text-[#8a94a6]'
+                                    }
+                                  >
+                                    {m.team_a}
+                                  </span>
+                                  <span
+                                    className={`font-mono tabular-nums font-semibold ${
+                                      aWon ? 'text-[#60a5fa]' : 'text-[#5f6b7e]'
+                                    }`}
+                                  >
+                                    {sA ?? '-'}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span
+                                    className={
+                                      bWon ? 'font-semibold text-[#eef1f6]' : 'text-[#8a94a6]'
+                                    }
+                                  >
+                                    {m.team_b}
+                                  </span>
+                                  <span
+                                    className={`font-mono tabular-nums font-semibold ${
+                                      bWon ? 'text-[#60a5fa]' : 'text-[#5f6b7e]'
+                                    }`}
+                                  >
+                                    {sB ?? '-'}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
-                    </div>
+
+                      {/* Desktop table */}
+                      <div className="hidden sm:block surface-card rounded-xl overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="border-b border-[#1f2636] text-xs font-medium text-[#8a94a6]">
+                                <th className="py-3 pl-5 pr-3">Match</th>
+                                <th className="py-3 px-3">Round</th>
+                                <th className="py-3 px-3">Matchup</th>
+                                <th className="py-3 px-3 text-right">Score</th>
+                                <th className="py-3 pl-3 pr-5 text-right">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#1f2636] text-sm">
+                              {filteredMatches.map((m) => {
+                                const aWon = Boolean(
+                                  m.winner &&
+                                    (m.winner === m.team_a ||
+                                      m.winner_idx === 0 ||
+                                      m.winner === m.team_a_id)
+                                );
+                                const bWon = Boolean(
+                                  m.winner &&
+                                    (m.winner === m.team_b ||
+                                      m.winner_idx === 1 ||
+                                      m.winner === m.team_b_id)
+                                );
+                                const sA = m.score_a ?? m.series_a;
+                                const sB = m.score_b ?? m.series_b;
+                                return (
+                                  <tr
+                                    key={m.key}
+                                    onClick={() => setSelectedMatch(m)}
+                                    className="hover:bg-[#151b26] cursor-pointer transition-colors"
+                                  >
+                                    <td className="py-3 pl-5 pr-3 text-xs text-[#8a94a6] whitespace-nowrap">
+                                      {formatMatchLabel(m.key, m.stage, m.round, m.label)}
+                                    </td>
+                                    <td className="py-3 px-3 text-xs text-[#8a94a6] whitespace-nowrap">
+                                      {m.round || m.group || '-'}
+                                    </td>
+                                    <td className="py-3 px-3 text-sm">
+                                      <span
+                                        className={
+                                          aWon ? 'font-semibold text-[#eef1f6]' : 'text-[#8a94a6]'
+                                        }
+                                      >
+                                        {m.team_a}
+                                      </span>
+                                      <span className="mx-2 text-[#5f6b7e]">vs</span>
+                                      <span
+                                        className={
+                                          bWon ? 'font-semibold text-[#eef1f6]' : 'text-[#8a94a6]'
+                                        }
+                                      >
+                                        {m.team_b}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-3 text-right font-mono tabular-nums text-xs font-semibold text-[#eef1f6] whitespace-nowrap">
+                                      {sA !== null && sA !== undefined && sB !== null && sB !== undefined
+                                        ? `${sA} - ${sB}`
+                                        : '-'}
+                                    </td>
+                                    <td className="py-3 pl-3 pr-5 text-right text-xs whitespace-nowrap">
+                                      <span className={m.winner ? 'text-[#22c55e]' : 'text-[#8a94a6]'}>
+                                        {m.status}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </>
                   )}
                 </div>
               )}
@@ -661,9 +822,9 @@ export function TournamentsView({
                 return (
                   <div className="space-y-4">
                     {advanceCount && advanceCount > 0 && (
-                      <div className="flex items-center gap-2 text-xs text-[#8b93a1]">
-                        <span aria-hidden="true" className="h-3 w-0.5 bg-[#22c55e]" />
-                        <span>Top {advanceCount} advance</span>
+                      <div className="flex items-center gap-2 text-xs text-[#8a94a6]">
+                        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#22c55e]/30 border border-[#22c55e]/60" />
+                        <span>Top {advanceCount} advance to knockout stage</span>
                       </div>
                     )}
 
@@ -671,10 +832,12 @@ export function TournamentsView({
                       {groups.map((group) => {
                         const cutoff = group.winning_teams_per_group ?? advanceCount;
                         return (
-                          <div key={group.name} className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-                            <div className="border-b border-[#232833] px-4 py-2.5 flex items-center justify-between">
-                              <h2 className="text-sm font-semibold text-[#e6e8ec]">{group.name}</h2>
-                              <span className="text-xs font-mono tabular-nums text-[#8b93a1]">
+                          <div key={group.name} className="surface-card rounded-xl overflow-hidden">
+                            <div className="border-b border-[#1f2636] bg-[#121722] px-4 py-3 flex items-center justify-between">
+                              <h2 className="font-display text-sm font-bold text-[#eef1f6]">
+                                {group.name}
+                              </h2>
+                              <span className="text-xs font-mono tabular-nums text-[#8a94a6]">
                                 {group.rows.length} teams
                               </span>
                             </div>
@@ -682,58 +845,67 @@ export function TournamentsView({
                             <div className="overflow-x-auto">
                               <table className="w-full text-left border-collapse">
                                 <thead>
-                                  <tr className="border-b border-[#232833] text-[11px] font-medium text-[#8b93a1]">
-                                    <th className="py-2 pl-4 pr-2 w-9">#</th>
-                                    <th className="py-2 px-2">Team</th>
-                                    <th className="py-2 px-2 text-right">P</th>
-                                    <th className="py-2 px-2 text-right">W</th>
-                                    <th className="py-2 px-2 text-right">L</th>
-                                    <th className="py-2 px-2 text-right">Pts</th>
-                                    <th className="py-2 pl-2 pr-4 text-right">Diff</th>
+                                  <tr className="border-b border-[#1f2636] text-[11px] font-medium text-[#8a94a6]">
+                                    <th className="py-2.5 pl-4 pr-2 w-9">#</th>
+                                    <th className="py-2.5 px-2">Team</th>
+                                    <th className="py-2.5 px-2 text-right">P</th>
+                                    <th className="py-2.5 px-2 text-right">W</th>
+                                    <th className="py-2.5 px-2 text-right">L</th>
+                                    <th className="py-2.5 px-2 text-right">Pts</th>
+                                    <th className="py-2.5 pl-2 pr-4 text-right">Diff</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-[#232833] text-xs">
+                                <tbody className="divide-y divide-[#1f2636] text-xs">
                                   {group.rows.map((row) => {
                                     const advances = Boolean(
-                                      row.qualified ?? (cutoff && cutoff > 0 && row.rank <= cutoff)
+                                      row.qualified ??
+                                        (cutoff && cutoff > 0 && row.rank <= cutoff)
                                     );
                                     return (
                                       <tr
                                         key={`${group.name}-${row.team_name}-${row.rank}`}
-                                        className="hover:bg-[#161a21]"
+                                        className={`hover:bg-[#151b26] transition-colors ${
+                                          advances ? 'bg-[#22c55e]/[0.05]' : ''
+                                        }`}
                                       >
                                         <td
-                                          className={`py-2 pl-3.5 pr-2 font-mono tabular-nums border-l-2 ${
+                                          className={`py-2.5 pl-4 pr-2 font-mono tabular-nums ${
                                             advances
-                                              ? 'border-[#22c55e] text-[#22c55e] font-semibold'
-                                              : 'border-transparent text-[#8b93a1]'
+                                              ? 'text-[#22c55e] font-semibold'
+                                              : 'text-[#8a94a6]'
                                           }`}
                                         >
                                           {row.rank}
                                         </td>
-                                        <td className="py-2 px-2 font-medium text-[#e6e8ec]">
+                                        <td className="py-2.5 px-2 font-semibold text-[#eef1f6]">
                                           <button
                                             type="button"
-                                            onClick={() => openTeamDetail(row.team_id || row.team_name)}
-                                            className="hover:text-[#3b82f6] cursor-pointer text-left"
+                                            onClick={() =>
+                                              openTeamDetail(row.team_id || row.team_name)
+                                            }
+                                            className="hover:text-[#60a5fa] cursor-pointer text-left"
                                           >
                                             {row.team_name}
                                           </button>
                                         </td>
-                                        <td className="py-2 px-2 text-right font-mono tabular-nums text-[#8b93a1]">
+                                        <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#8a94a6]">
                                           {row.played}
                                         </td>
-                                        <td className="py-2 px-2 text-right font-mono tabular-nums text-[#e6e8ec]">
+                                        <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#eef1f6]">
                                           {row.wins}
                                         </td>
-                                        <td className="py-2 px-2 text-right font-mono tabular-nums text-[#8b93a1]">
+                                        <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#8a94a6]">
                                           {row.losses}
                                         </td>
-                                        <td className="py-2 px-2 text-right font-mono tabular-nums font-semibold text-[#3b82f6]">
+                                        <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-[#60a5fa]">
                                           {row.points}
                                         </td>
-                                        <td className="py-2 pl-2 pr-4 text-right font-mono tabular-nums text-[#8b93a1]">
-                                          {row.diff !== undefined ? (row.diff > 0 ? `+${row.diff}` : row.diff) : '-'}
+                                        <td className="py-2.5 pl-2 pr-4 text-right font-mono tabular-nums text-[#8a94a6]">
+                                          {row.diff !== undefined
+                                            ? row.diff > 0
+                                              ? `+${row.diff}`
+                                              : row.diff
+                                            : '-'}
                                         </td>
                                       </tr>
                                     );
@@ -743,19 +915,24 @@ export function TournamentsView({
                             </div>
 
                             {group.rounds && group.rounds.length > 0 && (
-                              <div className="border-t border-[#232833] divide-y divide-[#232833]">
+                              <div className="border-t border-[#1f2636] divide-y divide-[#1f2636]">
                                 {group.rounds.map((round) => (
-                                  <div key={`${group.name}-${round.name}`} className="px-4 py-2.5 space-y-1.5">
-                                    <p className="text-[11px] font-medium text-[#8b93a1]">
+                                  <div
+                                    key={`${group.name}-${round.name}`}
+                                    className="px-4 py-3 space-y-1.5"
+                                  >
+                                    <p className="text-[11px] font-semibold text-[#8a94a6]">
                                       {round.name}
                                     </p>
-                                    <div className="divide-y divide-[#232833]/60">
+                                    <div className="divide-y divide-[#1f2636]/70">
                                       {round.matches.map((m) => {
                                         const aWon = Boolean(
-                                          m.winner && (m.winner === m.team_a || m.winner_idx === 0)
+                                          m.winner &&
+                                            (m.winner === m.team_a || m.winner_idx === 0)
                                         );
                                         const bWon = Boolean(
-                                          m.winner && (m.winner === m.team_b || m.winner_idx === 1)
+                                          m.winner &&
+                                            (m.winner === m.team_b || m.winner_idx === 1)
                                         );
                                         const sA = m.score_a ?? m.series_a;
                                         const sB = m.score_b ?? m.series_b;
@@ -764,19 +941,34 @@ export function TournamentsView({
                                             key={m.key}
                                             type="button"
                                             onClick={() => setSelectedMatch(m)}
-                                            className="w-full py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-[#161a21] px-1 -mx-1 rounded text-left cursor-pointer"
+                                            className="w-full py-2 flex items-center justify-between gap-2 text-xs hover:bg-[#151b26] px-2 -mx-2 rounded-md text-left cursor-pointer transition-colors"
                                           >
                                             <span className="truncate">
-                                              <span className={aWon ? 'font-medium text-[#e6e8ec]' : 'text-[#8b93a1]'}>
+                                              <span
+                                                className={
+                                                  aWon
+                                                    ? 'font-semibold text-[#eef1f6]'
+                                                    : 'text-[#8a94a6]'
+                                                }
+                                              >
                                                 {m.team_a}
                                               </span>
-                                              <span className="mx-1.5 text-[#8b93a1]">vs</span>
-                                              <span className={bWon ? 'font-medium text-[#e6e8ec]' : 'text-[#8b93a1]'}>
+                                              <span className="mx-1.5 text-[#5f6b7e]">vs</span>
+                                              <span
+                                                className={
+                                                  bWon
+                                                    ? 'font-semibold text-[#eef1f6]'
+                                                    : 'text-[#8a94a6]'
+                                                }
+                                              >
                                                 {m.team_b}
                                               </span>
                                             </span>
-                                            <span className="font-mono tabular-nums text-[#e6e8ec] shrink-0">
-                                              {sA !== null && sA !== undefined && sB !== null && sB !== undefined
+                                            <span className="font-mono tabular-nums font-medium text-[#eef1f6] shrink-0">
+                                              {sA !== null &&
+                                              sA !== undefined &&
+                                              sB !== null &&
+                                              sB !== undefined
                                                 ? `${sA}-${sB}`
                                                 : '-'}
                                             </span>
@@ -796,139 +988,199 @@ export function TournamentsView({
                 );
               })()}
 
-              {/* TEAMS */}
-              {activeTab === 'teams' && (
-                filteredTeams.length === 0 ? (
+              {/* TEAMS CARD GRID */}
+              {activeTab === 'teams' &&
+                (filteredTeams.length === 0 ? (
                   <EmptyState title="No teams found" />
                 ) : (
-                  <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                            <th className="py-2.5 pl-4 pr-3">Team</th>
-                            <th className="py-2.5 px-3 hidden sm:table-cell">Roster</th>
-                            <th className="py-2.5 px-3 text-right hidden md:table-cell">Bench</th>
-                            <th className="py-2.5 pl-3 pr-4 text-right">Record</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#232833] text-sm">
-                          {filteredTeams.map((team) => (
-                            <tr
-                              key={team.id}
-                              onClick={() => openTeamDetail(team.id)}
-                              className="hover:bg-[#161a21] cursor-pointer"
-                            >
-                              <td className="py-2.5 pl-4 pr-3">
-                                <span className="font-medium text-[#e6e8ec]">{team.name}</span>
-                                {team.tag && (
-                                  <span className="ml-1.5 font-mono text-xs text-[#8b93a1]">
-                                    [{team.tag}]
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 text-xs text-[#8b93a1] hidden sm:table-cell">
-                                {team.mains.length > 0
-                                  ? team.mains.map((m) => m.name).join(', ')
-                                  : '-'}
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-xs text-[#8b93a1] hidden md:table-cell">
-                                {team.bench.length}
-                              </td>
-                              <td className="py-2.5 pl-3 pr-4 text-right font-mono tabular-nums text-xs text-[#e6e8ec] whitespace-nowrap">
-                                {team.wins !== undefined || team.losses !== undefined
-                                  ? `${team.wins ?? 0} - ${team.losses ?? 0}`
-                                  : '-'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )
-              )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredTeams.map((team) => (
+                      <button
+                        key={team.id}
+                        type="button"
+                        onClick={() => void openTeamDetail(team.id)}
+                        className="surface-card surface-card-hover rounded-xl p-4 text-left space-y-3 cursor-pointer flex flex-col justify-between"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-base font-bold text-[#eef1f6] truncate">
+                              {team.name}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-[#8a94a6] font-mono tabular-nums">
+                              {[
+                                team.tag ? `[${team.tag}]` : null,
+                                team.seed !== undefined ? `Seed #${team.seed}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || `${team.mains.length} players`}
+                            </p>
+                          </div>
+                          {(team.wins !== undefined || team.losses !== undefined) && (
+                            <span className="font-mono tabular-nums text-xs font-semibold text-[#60a5fa] shrink-0">
+                              {team.wins ?? 0}-{team.losses ?? 0}
+                            </span>
+                          )}
+                        </div>
 
-              {/* PLACEMENTS */}
-              {activeTab === 'placements' && (
-                placements.length === 0 ? (
+                        <div className="border-t border-[#1f2636] pt-2.5 flex items-center justify-between gap-2 text-xs text-[#8a94a6]">
+                          <span className="truncate">
+                            {team.mains.length > 0
+                              ? team.mains.map((m) => m.name).join(' · ')
+                              : 'No roster'}
+                          </span>
+                          {team.bench.length > 0 && (
+                            <span className="font-mono tabular-nums shrink-0 text-[#5f6b7e]">
+                              +{team.bench.length}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+
+              {/* PLACEMENTS PODIUM + STANDINGS */}
+              {activeTab === 'placements' &&
+                (placements.length === 0 ? (
                   <EmptyState title="No placements yet" />
                 ) : (
-                  <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                          <th className="py-2.5 pl-4 pr-3 w-16">Place</th>
-                          <th className="py-2.5 px-3">Team</th>
-                          <th className="py-2.5 px-3 hidden sm:table-cell">Members</th>
-                          <th className="py-2.5 pl-3 pr-4 text-right">Record</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#232833] text-sm">
-                        {placements.map((p) => (
-                          <tr
-                            key={`${p.place}-${p.team_name}`}
-                            onClick={() => openTeamDetail(p.team_id || p.team_name)}
-                            className="hover:bg-[#161a21] cursor-pointer"
-                          >
-                            <td
-                              className={`py-2.5 pl-4 pr-3 font-mono tabular-nums text-xs font-semibold ${
-                                p.place === 1 ? 'text-[#3b82f6]' : 'text-[#8b93a1]'
+                  <div className="space-y-4">
+                    {podium.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {podium.map((p) => {
+                          const isFirst = p.place === 1;
+                          const isSecond = p.place === 2;
+                          return (
+                            <button
+                              key={`${p.place}-${p.team_name}`}
+                              type="button"
+                              onClick={() => void openTeamDetail(p.team_id || p.team_name)}
+                              className={`rounded-xl p-5 text-left space-y-2.5 cursor-pointer transition-colors ${
+                                isFirst
+                                  ? 'surface-champion hover:border-[#d9a441]/55'
+                                  : 'surface-card surface-card-hover'
                               }`}
                             >
-                              #{p.place}
-                            </td>
-                            <td className="py-2.5 px-3 font-medium text-[#e6e8ec]">
-                              {p.team_name}
-                            </td>
-                            <td className="py-2.5 px-3 text-xs text-[#8b93a1] hidden sm:table-cell">
-                              {p.members && p.members.length > 0 ? p.members.join(', ') : '-'}
-                            </td>
-                            <td className="py-2.5 pl-3 pr-4 text-right font-mono tabular-nums text-xs text-[#8b93a1] whitespace-nowrap">
-                              {p.record || p.prize || '-'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )
-              )}
+                              <div className="flex items-center justify-between">
+                                <span
+                                  className={`font-display text-lg font-bold tabular-nums ${
+                                    isFirst
+                                      ? 'text-[#e8c16f]'
+                                      : isSecond
+                                        ? 'text-[#cbd5e1]'
+                                        : 'text-[#b59272]'
+                                  }`}
+                                >
+                                  #{p.place}
+                                </span>
+                                {isFirst && <Trophy className="h-4 w-4 text-[#e8c16f]" />}
+                                {!isFirst && <Award className="h-4 w-4 text-[#5f6b7e]" />}
+                              </div>
+                              <div>
+                                <h3 className="font-display text-lg font-bold text-[#eef1f6] truncate">
+                                  {p.team_name}
+                                </h3>
+                                {p.members && p.members.length > 0 && (
+                                  <p className="mt-0.5 text-xs text-[#8a94a6] truncate">
+                                    {p.members.join(' · ')}
+                                  </p>
+                                )}
+                              </div>
+                              {(p.record || p.prize) && (
+                                <p className="font-mono tabular-nums text-xs text-[#8a94a6] pt-1 border-t border-[#1f2636]">
+                                  {p.record || p.prize}
+                                </p>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
-              {/* STATS */}
-              {activeTab === 'stats' && (
-                sortedStats.length === 0 ? (
+                    {restPlacements.length > 0 && (
+                      <div className="surface-card rounded-xl overflow-hidden">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-[#1f2636] text-xs font-medium text-[#8a94a6]">
+                              <th className="py-3 pl-5 pr-3 w-16">Place</th>
+                              <th className="py-3 px-3">Team</th>
+                              <th className="py-3 px-3 hidden sm:table-cell">Members</th>
+                              <th className="py-3 pl-3 pr-5 text-right">Record</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#1f2636] text-sm">
+                            {restPlacements.map((p) => (
+                              <tr
+                                key={`${p.place}-${p.team_name}`}
+                                onClick={() => void openTeamDetail(p.team_id || p.team_name)}
+                                className="hover:bg-[#151b26] cursor-pointer transition-colors"
+                              >
+                                <td className="py-3 pl-5 pr-3 font-mono tabular-nums text-xs font-semibold text-[#8a94a6]">
+                                  #{p.place}
+                                </td>
+                                <td className="py-3 px-3 font-semibold text-[#eef1f6]">
+                                  {p.team_name}
+                                </td>
+                                <td className="py-3 px-3 text-xs text-[#8a94a6] hidden sm:table-cell">
+                                  {p.members && p.members.length > 0 ? p.members.join(' · ') : '-'}
+                                </td>
+                                <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums text-xs text-[#8a94a6] whitespace-nowrap">
+                                  {p.record || p.prize || '-'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+              {/* STATS LEADERS + TABLE */}
+              {activeTab === 'stats' &&
+                (sortedStats.length === 0 ? (
                   <EmptyState title="No stats yet" />
                 ) : (
                   <div className="space-y-4">
                     {statLeaders && (
-                      <dl
+                      <div
                         className={`grid grid-cols-2 ${
                           statLeaders.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
-                        } gap-4 rounded-lg border border-[#232833] bg-[#111419] px-4 py-3 text-xs`}
+                        } gap-3.5`}
                       >
-                        {statLeaders.map((leader) => (
-                          <div key={leader.label} className="min-w-0">
-                            <dt className="text-[#8b93a1]">{leader.label}</dt>
-                            <dd className="mt-0.5 flex items-baseline gap-2 min-w-0">
-                              <span className="font-mono tabular-nums text-sm font-semibold text-[#e6e8ec]">
+                        {statLeaders.map((leader) => {
+                          const canOpen = Boolean(leader.accountId && leader.accountId !== '***');
+                          return (
+                            <button
+                              key={leader.label}
+                              type="button"
+                              disabled={!canOpen}
+                              onClick={() => canOpen && openPlayerProfile(leader.accountId!)}
+                              className={`surface-card rounded-xl p-4 text-left space-y-1.5 ${
+                                canOpen ? 'surface-card-hover cursor-pointer' : 'cursor-default'
+                              }`}
+                            >
+                              <p className="text-xs text-[#8a94a6]">{leader.label}</p>
+                              <p className="font-display tabular-nums text-2xl font-bold text-[#eef1f6] leading-none">
                                 {leader.value}
-                              </span>
-                              <span className="truncate text-[#8b93a1]">{leader.player}</span>
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
+                              </p>
+                              <p className="text-xs font-medium text-[#60a5fa] truncate pt-0.5">
+                                {leader.player}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
 
-                    <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
+                    <div className="surface-card rounded-xl overflow-hidden">
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                              <th className="py-2.5 pl-4 pr-2 w-10">#</th>
-                              <th className="py-2.5 px-3">Player</th>
-                              <th className="py-2.5 px-3 hidden sm:table-cell">Team</th>
+                            <tr className="border-b border-[#1f2636] text-xs font-medium text-[#8a94a6]">
+                              <th className="py-3 pl-4 pr-2 w-10">#</th>
+                              <th className="py-3 px-3">Player</th>
+                              <th className="py-3 px-3 hidden sm:table-cell">Team</th>
                               {(
                                 [
                                   ['kills', 'Kills', ''],
@@ -941,12 +1193,15 @@ export function TournamentsView({
                                   ['score', 'Score', ''],
                                 ] as Array<[StatSortKey, string, string]>
                               ).map(([key, label, cls]) => (
-                                <th key={key} className={`py-2.5 px-2.5 text-right whitespace-nowrap ${cls}`}>
+                                <th
+                                  key={key}
+                                  className={`py-3 px-2.5 text-right whitespace-nowrap ${cls}`}
+                                >
                                   <button
                                     type="button"
                                     onClick={() => toggleSort(key)}
-                                    className={`inline-flex items-center gap-1 hover:text-[#e6e8ec] cursor-pointer ${
-                                      statSort.key === key ? 'text-[#3b82f6]' : ''
+                                    className={`inline-flex items-center gap-1 hover:text-[#eef1f6] cursor-pointer ${
+                                      statSort.key === key ? 'text-[#60a5fa]' : ''
                                     }`}
                                   >
                                     {label}
@@ -956,7 +1211,7 @@ export function TournamentsView({
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#232833] text-xs">
+                          <tbody className="divide-y divide-[#1f2636] text-xs">
                             {sortedStats.map((s, idx) => {
                               const profileId =
                                 s.account_id && s.account_id !== '***'
@@ -968,35 +1223,37 @@ export function TournamentsView({
                                 <tr
                                   key={s.player_id}
                                   onClick={() => profileId && openPlayerProfile(profileId)}
-                                  className={profileId ? 'hover:bg-[#161a21] cursor-pointer' : ''}
+                                  className={
+                                    profileId ? 'hover:bg-[#151b26] cursor-pointer transition-colors' : ''
+                                  }
                                 >
-                                  <td className="py-2.5 pl-4 pr-2 font-mono tabular-nums text-[#8b93a1]">
+                                  <td className="py-3 pl-4 pr-2 font-mono tabular-nums text-[#8a94a6]">
                                     {idx + 1}
                                   </td>
-                                  <td className="py-2.5 px-3 font-medium text-[#e6e8ec] whitespace-nowrap">
+                                  <td className="py-3 px-3 font-semibold text-[#eef1f6] whitespace-nowrap">
                                     {s.name}
                                   </td>
-                                  <td className="py-2.5 px-3 text-[#8b93a1] hidden sm:table-cell truncate max-w-[160px]">
+                                  <td className="py-3 px-3 text-[#8a94a6] hidden sm:table-cell truncate max-w-[160px]">
                                     {s.team ?? '-'}
                                   </td>
-                                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#e6e8ec]">
+                                  <td className="py-3 px-2.5 text-right font-mono tabular-nums text-[#eef1f6]">
                                     {s.kills}
                                   </td>
-                                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#8b93a1]">
+                                  <td className="py-3 px-2.5 text-right font-mono tabular-nums text-[#8a94a6]">
                                     {s.kd.toFixed(2)}
                                   </td>
                                   {hasAnyObjectives && (
-                                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#8b93a1] hidden md:table-cell">
+                                    <td className="py-3 px-2.5 text-right font-mono tabular-nums text-[#8a94a6] hidden md:table-cell">
                                       {s.objectives}
                                     </td>
                                   )}
-                                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#8b93a1] hidden lg:table-cell">
+                                  <td className="py-3 px-2.5 text-right font-mono tabular-nums text-[#8a94a6] hidden lg:table-cell">
                                     {s.multi_kills}
                                   </td>
-                                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#8b93a1] hidden sm:table-cell">
+                                  <td className="py-3 px-2.5 text-right font-mono tabular-nums text-[#8a94a6] hidden sm:table-cell">
                                     {s.matches}
                                   </td>
-                                  <td className="py-2.5 pl-2.5 pr-4 text-right font-mono tabular-nums font-semibold text-[#3b82f6]">
+                                  <td className="py-3 pl-2.5 pr-4 text-right font-mono tabular-nums font-semibold text-[#60a5fa]">
                                     {s.score}
                                   </td>
                                 </tr>
@@ -1007,36 +1264,40 @@ export function TournamentsView({
                       </div>
                     </div>
                   </div>
-                )
-              )}
+                ))}
 
               {/* WAITLIST */}
-              {activeTab === 'waitlist' && (
-                waitlist.length === 0 ? (
+              {activeTab === 'waitlist' &&
+                (waitlist.length === 0 ? (
                   <EmptyState title="Waitlist is empty" />
                 ) : (
-                  <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
+                  <div className="surface-card rounded-xl overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                            <th className="py-2.5 pl-4 pr-3">Team</th>
-                            <th className="py-2.5 px-3 hidden sm:table-cell">Account</th>
-                            <th className="py-2.5 px-3">Note</th>
-                            <th className="py-2.5 pl-3 pr-4 text-right hidden sm:table-cell">Joined</th>
+                          <tr className="border-b border-[#1f2636] text-xs font-medium text-[#8a94a6]">
+                            <th className="py-3 pl-5 pr-3">Team</th>
+                            <th className="py-3 px-3 hidden sm:table-cell">Account</th>
+                            <th className="py-3 px-3">Note</th>
+                            <th className="py-3 pl-3 pr-5 text-right hidden sm:table-cell">
+                              Joined
+                            </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#232833] text-xs">
+                        <tbody className="divide-y divide-[#1f2636] text-xs">
                           {waitlist.map((entry, idx) => (
-                            <tr key={`${entry.discord_id}-${idx}`} className="hover:bg-[#161a21]">
-                              <td className="py-2.5 pl-4 pr-3 font-medium text-[#e6e8ec]">
+                            <tr
+                              key={`${entry.discord_id}-${idx}`}
+                              className="hover:bg-[#151b26] transition-colors"
+                            >
+                              <td className="py-3 pl-5 pr-3 font-semibold text-[#eef1f6]">
                                 {isDiscordSnowflake(entry.name) ? 'Waitlist Team' : entry.name}
                               </td>
-                              <td className="py-2.5 px-3 font-mono text-[#8b93a1] hidden sm:table-cell">
+                              <td className="py-3 px-3 font-mono text-[#8a94a6] hidden sm:table-cell">
                                 {entry.account_id || '-'}
                               </td>
-                              <td className="py-2.5 px-3 text-[#8b93a1]">{entry.note || '-'}</td>
-                              <td className="py-2.5 pl-3 pr-4 text-right font-mono tabular-nums text-[#8b93a1] hidden sm:table-cell whitespace-nowrap">
+                              <td className="py-3 px-3 text-[#8a94a6]">{entry.note || '-'}</td>
+                              <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums text-[#8a94a6] hidden sm:table-cell whitespace-nowrap">
                                 {entry.joined_at || '-'}
                               </td>
                             </tr>
@@ -1045,32 +1306,33 @@ export function TournamentsView({
                       </table>
                     </div>
                   </div>
-                )
-              )}
+                ))}
             </>
           )}
         </>
       )}
 
-      {/* Team Detail Slide-over Drawer */}
+      {/* Team Detail Sheet (bottom sheet on mobile, slide-over on desktop) */}
       {selectedTeamId && (
         <div
-          className="fixed inset-0 z-40 flex justify-end bg-black/75"
+          className="fixed inset-0 z-40 flex items-end sm:items-stretch sm:justify-end bg-black/75 anim-fade"
           onClick={() => setSelectedTeamId(null)}
         >
           <aside
             aria-label="Team details"
-            className="w-full max-w-md bg-[#111419] border-l border-[#232833] h-full overflow-y-auto p-5 space-y-5"
+            className="w-full sm:max-w-md max-h-[88vh] sm:max-h-none surface-banner rounded-t-2xl sm:rounded-none sm:border-l sm:border-y-0 sm:border-r-0 sm:border-[#1f2636] sm:h-full overflow-y-auto p-5 space-y-5 anim-sheet pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#232833] pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-[#1f2636] pb-3.5">
               <div>
-                <h2 className="text-base font-semibold text-[#e6e8ec]">
+                <h2 className="font-display text-lg font-bold text-[#eef1f6]">
                   {teamDetail?.name ?? 'Team'}
                 </h2>
                 {teamDetail && (
-                  <p className="mt-0.5 text-xs text-[#8b93a1] font-mono tabular-nums">
-                    {teamDetail.seed !== undefined ? `Seed #${teamDetail.seed}` : `ID ${teamDetail.id}`}
+                  <p className="mt-0.5 text-xs text-[#8a94a6] font-mono tabular-nums">
+                    {teamDetail.seed !== undefined
+                      ? `Seed #${teamDetail.seed}`
+                      : `ID ${teamDetail.id}`}
                     {teamRecord ? ` · ${teamRecord.wins}W-${teamRecord.losses}L` : ''}
                   </p>
                 )}
@@ -1079,7 +1341,7 @@ export function TournamentsView({
                 type="button"
                 aria-label="Close"
                 onClick={() => setSelectedTeamId(null)}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8b93a1] hover:bg-[#161a21] hover:text-[#e6e8ec] cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8a94a6] hover:bg-[#151b26] hover:text-[#eef1f6] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1090,7 +1352,7 @@ export function TournamentsView({
             ) : teamDetailError ? (
               <ErrorState
                 message={teamDetailError}
-                onRetry={() => openTeamDetail(selectedTeamId)}
+                onRetry={() => void openTeamDetail(selectedTeamId)}
               />
             ) : teamDetail ? (
               (() => {
@@ -1116,34 +1378,38 @@ export function TournamentsView({
                 return (
                   <div className="space-y-5">
                     <div>
-                      <h3 className="text-xs font-medium text-[#8b93a1] mb-2">
+                      <h3 className="font-display text-xs font-semibold text-[#8a94a6] mb-2">
                         Roster ({teamDetail.mains.length})
                         {showReadyHint && (
-                          <span className="ml-2 font-mono">
+                          <span className="ml-2 font-mono text-[#eef1f6]">
                             · Needs {Math.max(1, teamSizeForReady - 1)} /ready
                           </span>
                         )}
                       </h3>
-                      <div className="divide-y divide-[#232833] border-y border-[#232833]">
+                      <div className="divide-y divide-[#1f2636] border-y border-[#1f2636]">
                         {teamDetail.mains.length === 0 ? (
-                          <p className="py-2.5 text-xs text-[#8b93a1]">No players listed.</p>
+                          <p className="py-3 text-xs text-[#8a94a6]">No players listed.</p>
                         ) : (
                           teamDetail.mains.map((m, i) => {
-                            const validAccount = m.account_id && m.account_id !== '***' ? m.account_id : undefined;
+                            const validAccount =
+                              m.account_id && m.account_id !== '***' ? m.account_id : undefined;
                             return (
-                              <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2 flex items-center justify-between gap-2 text-xs">
+                              <div
+                                key={`${m.discord_id ?? m.name}-${i}`}
+                                className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                              >
                                 {validAccount ? (
                                   <button
                                     type="button"
                                     onClick={() => openPlayerProfile(validAccount)}
-                                    className="font-medium text-[#e6e8ec] hover:text-[#3b82f6] cursor-pointer text-left"
+                                    className="font-semibold text-[#eef1f6] hover:text-[#60a5fa] cursor-pointer text-left"
                                   >
                                     {m.name}
                                   </button>
                                 ) : (
-                                  <span className="font-medium text-[#e6e8ec]">{m.name}</span>
+                                  <span className="font-semibold text-[#eef1f6]">{m.name}</span>
                                 )}
-                                <span className="text-[#8b93a1]">
+                                <span className="text-[#8a94a6]">
                                   {m.role === 'captain' ? 'Captain' : 'Main'}
                                 </span>
                               </div>
@@ -1155,26 +1421,30 @@ export function TournamentsView({
 
                     {teamDetail.bench.length > 0 && (
                       <div>
-                        <h3 className="text-xs font-medium text-[#8b93a1] mb-2">
+                        <h3 className="font-display text-xs font-semibold text-[#8a94a6] mb-2">
                           Bench ({teamDetail.bench.length})
                         </h3>
-                        <div className="divide-y divide-[#232833] border-y border-[#232833]">
+                        <div className="divide-y divide-[#1f2636] border-y border-[#1f2636]">
                           {teamDetail.bench.map((m, i) => {
-                            const validAccount = m.account_id && m.account_id !== '***' ? m.account_id : undefined;
+                            const validAccount =
+                              m.account_id && m.account_id !== '***' ? m.account_id : undefined;
                             return (
-                              <div key={`${m.discord_id ?? m.name}-${i}`} className="py-2 flex items-center justify-between gap-2 text-xs">
+                              <div
+                                key={`${m.discord_id ?? m.name}-${i}`}
+                                className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                              >
                                 {validAccount ? (
                                   <button
                                     type="button"
                                     onClick={() => openPlayerProfile(validAccount)}
-                                    className="text-[#e6e8ec] hover:text-[#3b82f6] cursor-pointer text-left"
+                                    className="text-[#eef1f6] hover:text-[#60a5fa] cursor-pointer text-left"
                                   >
                                     {m.name}
                                   </button>
                                 ) : (
-                                  <span className="text-[#e6e8ec]">{m.name}</span>
+                                  <span className="text-[#eef1f6]">{m.name}</span>
                                 )}
-                                <span className="text-[#8b93a1]">Bench</span>
+                                <span className="text-[#8a94a6]">Bench</span>
                               </div>
                             );
                           })}
@@ -1184,13 +1454,13 @@ export function TournamentsView({
 
                     {teamRecord && (
                       <div>
-                        <h3 className="text-xs font-medium text-[#8b93a1] mb-2">
+                        <h3 className="font-display text-xs font-semibold text-[#8a94a6] mb-2">
                           Matches ({teamRecord.wins}W-{teamRecord.losses}L)
                         </h3>
                         {teamRecord.matches.length === 0 ? (
-                          <p className="text-xs text-[#8b93a1]">No matches yet.</p>
+                          <p className="text-xs text-[#8a94a6]">No matches yet.</p>
                         ) : (
-                          <div className="divide-y divide-[#232833] border-y border-[#232833]">
+                          <div className="divide-y divide-[#1f2636] border-y border-[#1f2636]">
                             {teamRecord.matches.map((m) => {
                               const hasScore =
                                 m.score_a !== null &&
@@ -1207,20 +1477,23 @@ export function TournamentsView({
                                   key={m.key}
                                   type="button"
                                   onClick={() => setSelectedMatch(m)}
-                                  className="w-full py-2.5 flex items-center justify-between gap-3 text-xs text-left hover:bg-[#161a21] px-1 -mx-1 rounded cursor-pointer"
+                                  className="w-full py-3 flex items-center justify-between gap-3 text-xs text-left hover:bg-[#151b26] px-2 -mx-2 rounded-md cursor-pointer transition-colors"
                                 >
                                   <div className="min-w-0">
-                                    <p className="text-[#e6e8ec] truncate">
+                                    <p className="font-medium text-[#eef1f6] truncate">
                                       {m.team_a} vs {m.team_b}
                                     </p>
-                                    <p className="text-[#8b93a1]">
-                                      {formatMatchLabel(m.key, m.stage, m.round, m.label)} · {m.status}
+                                    <p className="text-[#8a94a6] mt-0.5">
+                                      {formatMatchLabel(m.key, m.stage, m.round, m.label)} ·{' '}
+                                      {m.status}
                                     </p>
                                   </div>
                                   <div className="text-right shrink-0 font-mono tabular-nums">
                                     {(hasScore || hasSeries) && (
-                                      <p className="text-[#e6e8ec] font-medium">
-                                        {hasScore ? `${m.score_a}-${m.score_b}` : `${m.series_a}-${m.series_b}`}
+                                      <p className="text-[#eef1f6] font-semibold">
+                                        {hasScore
+                                          ? `${m.score_a}-${m.score_b}`
+                                          : `${m.series_a}-${m.series_b}`}
                                       </p>
                                     )}
                                     {m.winner && (

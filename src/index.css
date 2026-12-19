@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: "Archivo", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-bg: #0b0d10;
-  --color-surface: #111419;
-  --color-hover: #161a21;
-  --color-line: #232833;
-  --color-fg: #e6e8ec;
-  --color-muted: #8b93a1;
+  --color-canvas: #080a0f;
+  --color-card: #0f131b;
+  --color-elevated: #151b26;
+  --color-line: #1f2636;
+  --color-line-strong: #2c364c;
+  --color-ink: #eef1f6;
+  --color-muted: #8a94a6;
+  --color-subtle: #5f6b7e;
   --color-accent: #3b82f6;
+  --color-champion: #d9a441;
   --color-ok: #22c55e;
   --color-bad: #ef4444;
 }
@@ -19,10 +23,17 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #0b0d10;
-    color: #e6e8ec;
+    background-color: #080a0f;
+    color: #eef1f6;
     color-scheme: dark;
     overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
   }
 
   button,
@@ -47,8 +58,130 @@
   }
 }
 
+/* Machined obsidian card surface (zero blur lag, crisp top light catch) */
+.surface-card {
+  background-color: #0f131b;
+  border: 1px solid #1f2636;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.surface-card-hover {
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-card-hover:hover {
+  background-color: #141a25;
+  border-color: #2e3b54;
+}
+
+/* Subtle top obsidian hero band for view banners */
+.surface-banner {
+  background: linear-gradient(180deg, #131926 0%, #0e121a 100%);
+  border: 1px solid #222b3e;
+  box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.12);
+}
+
+/* Brushed gold championship accent surface */
+.surface-champion {
+  background: linear-gradient(180deg, #171618 0%, #0f131b 100%);
+  border: 1px solid rgba(217, 164, 65, 0.32);
+  box-shadow: inset 0 1px 0 rgba(232, 193, 111, 0.2);
+}
+
+.surface-featured {
+  background: linear-gradient(180deg, #121b2d 0%, #0f131b 100%);
+  border: 1px solid rgba(59, 130, 246, 0.38);
+  box-shadow: inset 0 1px 0 rgba(96, 165, 250, 0.22);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Lightweight compositor-only entrance animations */
+@keyframes cardinal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cardinal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardinal-sheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardinal-drawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.anim-fade {
+  animation: cardinal-fade 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-pop {
+  animation: cardinal-pop 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-sheet {
+  animation: cardinal-sheet 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (min-width: 640px) {
+  .anim-sheet {
+    animation: cardinal-drawer 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+/* Subtle horizontal scrollbar for brackets */
+.bracket-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #2c364c transparent;
+}
+
+.bracket-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.bracket-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bracket-scroll::-webkit-scrollbar-thumb {
+  background-color: #2c364c;
+  border-radius: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {

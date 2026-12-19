@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Award, ChevronDown, Trophy } from 'lucide-react';
 import { formatMatchLabel } from '../api/cardinal';
 import type { MatchEntry, RoundEntry } from '../types/cardinal';
 
@@ -23,12 +23,14 @@ function MatchNode({
   match,
   subtitle,
   highlight = false,
+  gold = false,
   fullWidth = false,
   onSelect,
 }: {
   match: MatchEntry;
   subtitle?: string;
   highlight?: boolean;
+  gold?: boolean;
   fullWidth?: boolean;
   onSelect: (m: MatchEntry) => void;
 }) {
@@ -38,31 +40,40 @@ function MatchNode({
   const scoreB = match.score_b ?? match.series_b;
   const label = subtitle ?? formatMatchLabel(match.key, match.stage, match.round, match.label);
 
+  const surfaceClass = gold
+    ? 'surface-champion hover:border-[#d9a441]/60'
+    : highlight
+      ? 'surface-featured hover:border-[#3b82f6]/65'
+      : 'surface-card surface-card-hover';
+
   return (
     <button
       type="button"
       onClick={() => onSelect(match)}
-      className={`${fullWidth ? 'w-full' : 'w-[208px]'} shrink-0 rounded-md border text-left transition-colors cursor-pointer overflow-hidden bg-[#111419] hover:bg-[#161a21] ${
-        highlight ? 'border-[#3b82f6]/60' : 'border-[#232833] hover:border-[#3b82f6]/50'
-      }`}
+      className={`${
+        fullWidth ? 'w-full' : 'w-[218px]'
+      } shrink-0 rounded-lg text-left cursor-pointer overflow-hidden transition-colors ${surfaceClass}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#232833] px-2.5 py-1 text-[10px] font-medium text-[#8b93a1]">
+      <div className="flex items-center justify-between gap-2 border-b border-[#1f2636] px-3 py-1.5 text-[11px] font-medium text-[#8a94a6]">
         <span className="truncate">{label}</span>
-        {match.mvp && <span className="text-[#3b82f6] shrink-0">MVP</span>}
+        {match.mvp && (
+          <span className="inline-flex items-center gap-1 text-[#e8c16f] shrink-0">
+            <Award className="h-3 w-3" />
+            MVP
+          </span>
+        )}
       </div>
 
-      <div className="divide-y divide-[#232833]">
+      <div className="divide-y divide-[#1f2636]">
         <div
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs ${
-            aWon
-              ? 'border-l-2 border-[#3b82f6] bg-[#3b82f6]/[0.08] text-[#e6e8ec] font-medium'
-              : 'border-l-2 border-transparent text-[#8b93a1]'
+          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
+            aWon ? 'bg-[#3b82f6]/10 text-[#eef1f6] font-semibold' : 'text-[#8a94a6]'
           }`}
         >
           <span className="truncate">{match.team_a}</span>
           <span
-            className={`font-mono tabular-nums shrink-0 ${
-              aWon ? 'text-[#e6e8ec] font-semibold' : 'text-[#8b93a1]'
+            className={`font-mono tabular-nums text-xs shrink-0 min-w-[20px] text-right ${
+              aWon ? (gold ? 'text-[#e8c16f] font-semibold' : 'text-[#60a5fa] font-semibold') : 'text-[#5f6b7e]'
             }`}
           >
             {scoreA !== null && scoreA !== undefined ? scoreA : '-'}
@@ -70,16 +81,14 @@ function MatchNode({
         </div>
 
         <div
-          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs ${
-            bWon
-              ? 'border-l-2 border-[#3b82f6] bg-[#3b82f6]/[0.08] text-[#e6e8ec] font-medium'
-              : 'border-l-2 border-transparent text-[#8b93a1]'
+          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
+            bWon ? 'bg-[#3b82f6]/10 text-[#eef1f6] font-semibold' : 'text-[#8a94a6]'
           }`}
         >
           <span className="truncate">{match.team_b}</span>
           <span
-            className={`font-mono tabular-nums shrink-0 ${
-              bWon ? 'text-[#e6e8ec] font-semibold' : 'text-[#8b93a1]'
+            className={`font-mono tabular-nums text-xs shrink-0 min-w-[20px] text-right ${
+              bWon ? (gold ? 'text-[#e8c16f] font-semibold' : 'text-[#60a5fa] font-semibold') : 'text-[#5f6b7e]'
             }`}
           >
             {scoreB !== null && scoreB !== undefined ? scoreB : '-'}
@@ -100,20 +109,23 @@ function GrandFinalPanel({
   if (matches.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-[#3b82f6]/45 bg-[#111419] p-3.5 space-y-2.5">
+    <div className="surface-champion rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-[#e6e8ec]">Grand Final</span>
-        <span className="text-[#8b93a1]">{matches[0].status}</span>
+        <span className="inline-flex items-center gap-1.5 font-display font-bold text-[#e8c16f]">
+          <Trophy className="h-3.5 w-3.5" />
+          Grand Final
+        </span>
+        <span className="text-[#8a94a6]">{matches[0].status}</span>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {matches.map((match, idx) => (
           <MatchNode
             key={match.key}
             match={match}
-            highlight
+            gold
             fullWidth
-            subtitle={matches.length > 1 ? `Grand Final M${idx + 1}` : 'Grand Final'}
+            subtitle={matches.length > 1 ? `Grand Final M${idx + 1}` : 'Championship Match'}
             onSelect={onSelectMatch}
           />
         ))}
@@ -152,21 +164,19 @@ function BracketColumns({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {title && (
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8b93a1]">
-            {title}
-          </h3>
+          <h3 className="font-display text-sm font-semibold text-[#eef1f6]">{title}</h3>
         )}
         {showRoundJumps && columns.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5">
             {columns.map((col) => (
               <button
                 key={col.id}
                 type="button"
                 onClick={() => jumpToColumn(col.id)}
-                className="rounded border border-[#232833] bg-[#111419] px-2 py-0.5 text-[11px] text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] whitespace-nowrap cursor-pointer"
+                className="rounded-md border border-[#1f2636] bg-[#0f131b] px-2.5 py-1 text-[11px] font-medium text-[#8a94a6] hover:text-[#eef1f6] hover:border-[#2c364c] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {col.title}
               </button>
@@ -175,7 +185,7 @@ function BracketColumns({
         )}
       </div>
 
-      <div ref={scrollRef} className="overflow-x-auto pb-2">
+      <div ref={scrollRef} className="overflow-x-auto pb-3 bracket-scroll">
         <div className="inline-flex items-stretch gap-0 min-w-max py-1">
           {columns.map((col, colIdx) => {
             const hasNext = colIdx < columns.length - 1;
@@ -192,7 +202,7 @@ function BracketColumns({
                 className="flex items-stretch"
               >
                 <div className="flex flex-col">
-                  <div className="mb-2 px-0.5 text-[11px] font-medium text-[#8b93a1]">
+                  <div className="mb-2.5 px-1 text-[11px] font-semibold text-[#8a94a6]">
                     {col.title}
                   </div>
 
@@ -201,17 +211,17 @@ function BracketColumns({
                       const isPairTop = pairsIntoNext && mIdx % 2 === 0;
                       const isPairBottom = pairsIntoNext && mIdx % 2 === 1;
                       return (
-                        <div key={match.key} className="relative flex-1 flex items-center py-1.5">
+                        <div key={match.key} className="relative flex-1 flex items-center py-2">
                           {colIdx > 0 && (
                             <span
                               aria-hidden="true"
-                              className="h-px w-3.5 bg-[#232833] shrink-0"
+                              className="h-px w-4 bg-[#2c364c] shrink-0"
                             />
                           )}
 
                           <MatchNode
                             match={match}
-                            highlight={Boolean(col.isFinal)}
+                            gold={Boolean(col.isFinal)}
                             subtitle={col.isFinal ? 'Final' : `${col.title} · M${mIdx + 1}`}
                             onSelect={onSelectMatch}
                           />
@@ -220,12 +230,12 @@ function BracketColumns({
                             <div className="relative w-5 self-stretch flex items-center shrink-0">
                               <span
                                 aria-hidden="true"
-                                className="h-px w-5 bg-[#232833] block"
+                                className="h-px w-5 bg-[#2c364c] block"
                               />
                               {pairsIntoNext && (
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute right-0 w-px bg-[#232833] ${
+                                  className={`absolute right-0 w-px bg-[#2c364c] ${
                                     isPairTop
                                       ? 'top-1/2 bottom-0'
                                       : isPairBottom
@@ -237,7 +247,7 @@ function BracketColumns({
                               {directIntoNext && (
                                 <span
                                   aria-hidden="true"
-                                  className="absolute right-0 top-1/2 -translate-y-1/2 h-1 w-1 rounded-full bg-[#3b82f6]/60"
+                                  className="absolute right-0 top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-[#3b82f6]/70"
                                 />
                               )}
                             </div>
@@ -248,7 +258,7 @@ function BracketColumns({
 
                     {/* Detached standalone 3rd Place card directly below Final with NO connector lines */}
                     {col.isFinal && thirdPlaceMatch && canOverlayThirdPlace && (
-                      <div className="absolute left-3.5 top-[calc(50%+58px)] z-10">
+                      <div className="absolute left-4 top-[calc(50%+68px)] z-10">
                         <MatchNode
                           match={thirdPlaceMatch}
                           subtitle="3rd Place"
@@ -264,7 +274,7 @@ function BracketColumns({
         </div>
 
         {thirdPlaceMatch && !canOverlayThirdPlace && (
-          <div className="mt-3 pt-3 border-t border-[#232833] flex justify-end">
+          <div className="mt-4 pt-4 border-t border-[#1f2636] flex justify-end">
             <MatchNode
               match={thirdPlaceMatch}
               subtitle="3rd Place"
@@ -288,17 +298,21 @@ function MobileSection({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <div id={id} className="border-t border-[#232833] pt-3">
+    <div id={id} className="surface-card rounded-xl px-4 py-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between text-left py-1 text-xs font-semibold uppercase tracking-wider text-[#8b93a1] hover:text-[#e6e8ec] cursor-pointer"
+        className="w-full flex items-center justify-between text-left py-1 font-display text-sm font-semibold text-[#eef1f6] cursor-pointer"
       >
         <span>{title}</span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          className={`h-4 w-4 text-[#8a94a6] transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
       </button>
-      {open && <div className="pt-2">{children}</div>}
+      {open && <div className="pt-3">{children}</div>}
     </div>
   );
 }
@@ -330,7 +344,7 @@ export function BracketView({
     const gfMatches = grandFinalRounds.flatMap((r) => r.matches ?? []);
 
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Mobile & Tablet: Grand Final first, then collapsible Winners & Losers */}
         <div className="space-y-4 lg:hidden">
           {gfMatches.length > 0 && (
@@ -359,10 +373,10 @@ export function BracketView({
         </div>
 
         {/* Desktop: Grand Final docked top-right beside Winners & Losers */}
-        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_256px] gap-6 items-start">
-          <div className="min-w-0 space-y-6">
+        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_272px] gap-5 items-start">
+          <div className="min-w-0 space-y-5">
             {winnersCols.length > 0 && (
-              <div className="min-w-0 border-t border-[#232833] pt-4">
+              <div className="surface-card rounded-xl p-5 min-w-0">
                 <BracketColumns
                   title="Winners Bracket"
                   columns={winnersCols}
@@ -373,7 +387,7 @@ export function BracketView({
             )}
 
             {losersCols.length > 0 && (
-              <div className="min-w-0 border-t border-[#232833] pt-4">
+              <div className="surface-card rounded-xl p-5 min-w-0">
                 <BracketColumns
                   title="Losers Bracket"
                   columns={losersCols}
@@ -385,7 +399,7 @@ export function BracketView({
           </div>
 
           {gfMatches.length > 0 && (
-            <div className="sticky top-20 pt-4">
+            <div className="sticky top-20">
               <GrandFinalPanel matches={gfMatches} onSelectMatch={onSelectMatch} />
             </div>
           )}
@@ -394,7 +408,6 @@ export function BracketView({
     );
   }
 
-  // Single Elimination (main-stage: Round of 16 -> Quarter-Finals -> Semi-Finals -> Final + detached 3rd Place)
   let thirdPlaceMatch: MatchEntry | null = null;
   const singleCols = rounds
     .map((r) => {
@@ -434,7 +447,7 @@ export function BracketView({
     .filter((c) => c.matches.length > 0);
 
   return (
-    <div className="border-t border-[#232833] pt-4">
+    <div className="surface-card rounded-xl p-4 sm:p-5">
       <BracketColumns
         title="Bracket"
         columns={singleCols}

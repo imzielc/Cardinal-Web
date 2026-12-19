@@ -1,11 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
 import { isNotFoundError } from '../api/cardinal';
 import { useCardinal } from '../context/CardinalContext';
-import { EmptyState, ErrorState, TableSkeleton, TierMark } from '../components/StateBlocks';
+import {
+  CardGridSkeleton,
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+  TierMark,
+  getTierMeta,
+} from '../components/StateBlocks';
 import type { TierGrade, TierSeasonData, TierSeasonSummary } from '../types/cardinal';
 
 const TIER_FILTERS: Array<'ALL' | TierGrade> = ['ALL', 'S', 'A', 'B', 'C', 'D', 'U'];
+const TIER_ORDER: TierGrade[] = ['S', 'A', 'B', 'C', 'D', 'U'];
 const LIMIT_OPTIONS = [25, 50, 100, 250];
 
 export function TiersView() {
@@ -141,50 +149,90 @@ export function TiersView() {
     [players]
   );
 
+  const tierDistribution = useMemo(() => {
+    if (players.length === 0) return [];
+    const counts: Record<TierGrade, number> = { S: 0, A: 0, B: 0, C: 0, D: 0, U: 0 };
+    players.forEach((p) => {
+      counts[p.tier] += 1;
+    });
+    return TIER_ORDER.filter((g) => counts[g] > 0).map((grade) => ({
+      grade,
+      count: counts[grade],
+      pct: (counts[grade] / players.length) * 100,
+    }));
+  }, [players]);
+
   return (
-    <section className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#e6e8ec]">
-            {seasonData?.season_name ||
-              (selectedTierSeason ? `Tier Season ${selectedTierSeason}` : 'Tiers')}
-          </h1>
-          <p className="text-xs text-[#8b93a1] mt-0.5 tabular-nums">
-            {seasonData?.total_players !== undefined
-              ? `${seasonData.total_players} ranked`
-              : `${players.length} players`}
-          </p>
+    <section className="space-y-5">
+      {/* Banner Card */}
+      <div className="surface-banner rounded-xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[#eef1f6] leading-tight">
+              {seasonData?.season_name ||
+                (selectedTierSeason ? `Tier Season ${selectedTierSeason}` : 'Tiers')}
+            </h1>
+            <p className="text-xs text-[#8a94a6] mt-1 tabular-nums">
+              {seasonData?.total_players !== undefined
+                ? `${seasonData.total_players} ranked players`
+                : `${players.length} players`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {tierSeasons.length > 0 && (
+              <select
+                aria-label="Tier season"
+                value={selectedTierSeason}
+                onChange={(e) => setSelectedTierSeason(e.target.value)}
+                className="h-10 sm:h-9 flex-1 sm:flex-initial rounded-lg border border-[#2c364c] bg-[#0f131b] px-3 py-0 text-sm leading-none text-[#eef1f6] focus:border-[#3b82f6]"
+              >
+                {tierSeasons.map((s) => (
+                  <option key={s.season_id} value={s.season_id}>
+                    {s.is_active || s.season_id === activeTierSeason
+                      ? `Tier Season ${s.season_id} (Active)`
+                      : `Tier Season ${s.season_id}`}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              aria-label="Refresh tiers"
+              onClick={() => {
+                void loadTierSeasons(true);
+                void loadTiers(true);
+              }}
+              className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[#2c364c] bg-[#0f131b] text-[#8a94a6] hover:text-[#eef1f6] hover:bg-[#151b26] cursor-pointer shrink-0"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {tierSeasons.length > 0 && (
-            <select
-              aria-label="Tier season"
-              value={selectedTierSeason}
-              onChange={(e) => setSelectedTierSeason(e.target.value)}
-              className="h-9 rounded-md border border-[#232833] bg-[#111419] px-3 py-0 text-sm leading-normal text-[#e6e8ec] focus:border-[#3b82f6]"
-            >
-              {tierSeasons.map((s) => (
-                <option key={s.season_id} value={s.season_id}>
-                  {s.is_active || s.season_id === activeTierSeason
-                    ? `Tier Season ${s.season_id} (Active)`
-                    : `Tier Season ${s.season_id}`}
-                </option>
+        {/* Visual tier distribution bar */}
+        {tierFilter === 'ALL' && !debouncedSearch && tierDistribution.length > 0 && (
+          <div className="border-t border-[#1f2636] pt-3.5 space-y-2">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#151b26] gap-px">
+              {tierDistribution.map((seg) => (
+                <div
+                  key={seg.grade}
+                  className={getTierMeta(seg.grade).bar}
+                  style={{ width: `${seg.pct}%` }}
+                  title={`${seg.grade}: ${seg.count}`}
+                />
               ))}
-            </select>
-          )}
-          <button
-            type="button"
-            aria-label="Refresh tiers"
-            onClick={() => {
-              void loadTierSeasons(true);
-              void loadTiers(true);
-            }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#232833] bg-[#111419] text-[#8b93a1] hover:text-[#e6e8ec] hover:bg-[#161a21] cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums text-[#8a94a6]">
+              {tierDistribution.map((seg) => (
+                <span key={seg.grade} className="inline-flex items-center gap-1.5">
+                  <span className={getTierMeta(seg.grade).text}>{seg.grade}</span>
+                  <span>{seg.count}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Filters Toolbar */}
@@ -192,7 +240,7 @@ export function TiersView() {
         <div
           role="group"
           aria-label="Filter by tier"
-          className="inline-flex flex-wrap items-center rounded-md border border-[#232833] bg-[#111419] p-0.5 gap-0.5"
+          className="inline-flex items-center rounded-lg border border-[#1f2636] bg-[#0f131b] p-1 gap-0.5 overflow-x-auto max-w-full"
         >
           {TIER_FILTERS.map((grade) => {
             const active = tierFilter === grade;
@@ -201,10 +249,10 @@ export function TiersView() {
                 key={grade}
                 type="button"
                 onClick={() => setTierFilter(grade)}
-                className={`rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                className={`min-w-[36px] rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#3b82f6] text-white'
-                    : 'text-[#8b93a1] hover:text-[#e6e8ec]'
+                    : 'text-[#8a94a6] hover:text-[#eef1f6] hover:bg-[#151b26]'
                 }`}
               >
                 {grade === 'ALL' ? 'All' : grade}
@@ -214,14 +262,14 @@ export function TiersView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:w-52">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#8b93a1]" />
+          <div className="relative flex-1 sm:w-56">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#8a94a6]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search player or a-XXX..."
-              className="h-9 w-full rounded-md border border-[#232833] bg-[#111419] pl-8 pr-2.5 text-xs text-[#e6e8ec] placeholder:text-[#8b93a1] focus:border-[#3b82f6]"
+              className="h-10 sm:h-9 w-full rounded-lg border border-[#1f2636] bg-[#0f131b] pl-9 pr-3 text-xs text-[#eef1f6] placeholder:text-[#8a94a6] focus:border-[#3b82f6]"
             />
           </div>
 
@@ -229,7 +277,7 @@ export function TiersView() {
             aria-label="Limit"
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
-            className="h-9 rounded-md border border-[#232833] bg-[#111419] px-2.5 py-0 text-xs leading-normal font-mono text-[#e6e8ec] focus:border-[#3b82f6] shrink-0"
+            className="h-10 sm:h-9 rounded-lg border border-[#1f2636] bg-[#0f131b] px-2.5 py-0 text-xs leading-none font-mono text-[#eef1f6] focus:border-[#3b82f6] shrink-0"
           >
             {LIMIT_OPTIONS.map((n) => (
               <option key={n} value={n}>
@@ -240,101 +288,198 @@ export function TiersView() {
         </div>
       </div>
 
-      {/* Leaderboard Table */}
+      {/* Leaderboard */}
       {error ? (
         <ErrorState message={error} onRetry={() => void loadTiers(true)} />
       ) : loading && !seasonData ? (
-        <TableSkeleton rows={10} cols={7} />
+        <>
+          <div className="sm:hidden">
+            <CardGridSkeleton count={4} />
+          </div>
+          <div className="hidden sm:block">
+            <TableSkeleton rows={10} cols={7} />
+          </div>
+        </>
       ) : players.length === 0 ? (
         <EmptyState title="No players found" />
       ) : (
-        <div className="rounded-lg border border-[#232833] bg-[#111419] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#232833] text-xs font-medium text-[#8b93a1]">
-                  <th className="py-2.5 pl-4 pr-2 w-12">Rank</th>
-                  <th className="py-2.5 px-2.5">Player</th>
-                  <th className="py-2.5 px-2 w-14">Tier</th>
-                  <th className="py-2.5 px-2.5 text-right">Rating</th>
-                  {showNextColumn && (
-                    <th className="py-2.5 px-2.5 text-right hidden md:table-cell">Next</th>
-                  )}
-                  <th className="py-2.5 px-2.5 hidden lg:table-cell">Role</th>
-                  <th className="py-2.5 px-2.5 text-right hidden sm:table-cell">W-L</th>
-                  <th className="py-2.5 px-2.5 text-right hidden sm:table-cell">Win%</th>
-                  <th className="py-2.5 pl-2.5 pr-4 text-right hidden md:table-cell">K/D</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#232833] text-xs sm:text-sm">
-                {players.map((p, idx) => {
-                  const rowRank = p.rank ?? idx + 1;
-                  const showNextText =
-                    p.tier !== 'U' &&
-                    p.tier !== 'S' &&
-                    Boolean(p.next_tier) &&
-                    p.next_tier_points !== null &&
-                    p.next_tier_points !== undefined;
-                  const kdText =
-                    p.kd !== undefined
-                      ? p.kd.toFixed(2)
-                      : p.kills !== undefined && p.deaths !== undefined
-                        ? p.deaths > 0
-                          ? (p.kills / p.deaths).toFixed(2)
-                          : String(p.kills)
-                        : '-';
+        <>
+          {/* Mobile Rank Cards */}
+          <div className="sm:hidden space-y-2.5">
+            {players.map((p, idx) => {
+              const rowRank = p.rank ?? idx + 1;
+              const isSTier = p.tier === 'S';
+              const showNextText =
+                p.tier !== 'U' &&
+                p.tier !== 'S' &&
+                Boolean(p.next_tier) &&
+                p.next_tier_points !== null &&
+                p.next_tier_points !== undefined;
+              const kdText =
+                p.kd !== undefined
+                  ? p.kd.toFixed(2)
+                  : p.kills !== undefined && p.deaths !== undefined
+                    ? p.deaths > 0
+                      ? (p.kills / p.deaths).toFixed(2)
+                      : String(p.kills)
+                    : '-';
 
-                  return (
-                    <tr
-                      key={`${p.account_id}-${idx}`}
-                      onClick={() => openPlayerProfile(p.account_id, { ...p, rank: rowRank })}
-                      className="hover:bg-[#161a21] cursor-pointer"
-                    >
-                      <td className="py-2.5 pl-4 pr-2 font-mono tabular-nums text-xs text-[#8b93a1]">
+              return (
+                <button
+                  key={`${p.account_id}-${idx}`}
+                  type="button"
+                  onClick={() => openPlayerProfile(p.account_id, { ...p, rank: rowRank })}
+                  className={`w-full rounded-xl p-3.5 text-left space-y-2.5 cursor-pointer ${
+                    isSTier ? 'surface-champion' : 'surface-card surface-card-hover'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`font-mono tabular-nums text-xs font-semibold w-7 shrink-0 ${
+                          rowRank <= 3 ? 'text-[#e8c16f]' : 'text-[#8a94a6]'
+                        }`}
+                      >
                         #{rowRank}
-                      </td>
-                      <td className="py-2.5 px-2.5 min-w-0">
-                        <span className="font-medium text-[#e6e8ec] hover:text-[#3b82f6]">
+                      </span>
+                      <TierMark tier={p.tier} />
+                      <div className="min-w-0">
+                        <p className="font-display text-sm font-bold text-[#eef1f6] truncate">
                           {p.name}
-                        </span>
+                        </p>
                         {p.tag && (
-                          <span className="ml-1.5 font-mono text-xs text-[#8b93a1]">
-                            [{p.tag}]
-                          </span>
+                          <p className="font-mono text-[11px] text-[#8a94a6]">[{p.tag}]</p>
                         )}
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <TierMark tier={p.tier} />
-                      </td>
-                      <td className="py-2.5 px-2.5 text-right font-mono tabular-nums font-semibold text-[#e6e8ec]">
-                        {p.rating}
-                      </td>
-                      {showNextColumn && (
-                        <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-xs text-[#8b93a1] whitespace-nowrap hidden md:table-cell">
-                          {showNextText ? `${Math.round(p.next_tier_points!)} to ${p.next_tier}` : ''}
-                        </td>
-                      )}
-                      <td className="py-2.5 px-2.5 text-xs text-[#8b93a1] hidden lg:table-cell">
-                        {p.archetype ?? '-'}
-                      </td>
-                      <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-xs text-[#8b93a1] whitespace-nowrap hidden sm:table-cell">
-                        {p.wins !== undefined || p.losses !== undefined
-                          ? `${p.wins ?? 0}-${p.losses ?? 0}`
-                          : '-'}
-                      </td>
-                      <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-xs text-[#8b93a1] hidden sm:table-cell">
-                        {p.win_rate !== undefined ? `${p.win_rate}%` : '-'}
-                      </td>
-                      <td className="py-2.5 pl-2.5 pr-4 text-right font-mono tabular-nums text-xs text-[#8b93a1] hidden md:table-cell">
-                        {kdText}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`font-display tabular-nums text-lg font-bold shrink-0 ${
+                        isSTier ? 'text-[#e8c16f]' : 'text-[#eef1f6]'
+                      }`}
+                    >
+                      {p.rating}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#8a94a6] border-t border-[#1f2636] pt-2">
+                    <span>
+                      {p.wins !== undefined || p.losses !== undefined
+                        ? `${p.wins ?? 0}W-${p.losses ?? 0}L`
+                        : `${p.games}G`}
+                      {p.win_rate !== undefined ? ` · ${p.win_rate}%` : ''}
+                    </span>
+                    <span>K/D {kdText}</span>
+                    {showNextText && (
+                      <span className="text-[#60a5fa]">
+                        {Math.round(p.next_tier_points!)} to {p.next_tier}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        </div>
+
+          {/* Desktop Table */}
+          <div className="hidden sm:block surface-card rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#1f2636] text-xs font-medium text-[#8a94a6]">
+                    <th className="py-3 pl-5 pr-2 w-14">Rank</th>
+                    <th className="py-3 px-3">Player</th>
+                    <th className="py-3 px-2 w-14">Tier</th>
+                    <th className="py-3 px-3 text-right">Rating</th>
+                    {showNextColumn && (
+                      <th className="py-3 px-3 text-right hidden md:table-cell">Next</th>
+                    )}
+                    <th className="py-3 px-3 hidden lg:table-cell">Role</th>
+                    <th className="py-3 px-3 text-right">W-L</th>
+                    <th className="py-3 px-3 text-right">Win%</th>
+                    <th className="py-3 pl-3 pr-5 text-right hidden md:table-cell">K/D</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1f2636] text-sm">
+                  {players.map((p, idx) => {
+                    const rowRank = p.rank ?? idx + 1;
+                    const showNextText =
+                      p.tier !== 'U' &&
+                      p.tier !== 'S' &&
+                      Boolean(p.next_tier) &&
+                      p.next_tier_points !== null &&
+                      p.next_tier_points !== undefined;
+                    const kdText =
+                      p.kd !== undefined
+                        ? p.kd.toFixed(2)
+                        : p.kills !== undefined && p.deaths !== undefined
+                          ? p.deaths > 0
+                            ? (p.kills / p.deaths).toFixed(2)
+                            : String(p.kills)
+                          : '-';
+
+                    return (
+                      <tr
+                        key={`${p.account_id}-${idx}`}
+                        onClick={() => openPlayerProfile(p.account_id, { ...p, rank: rowRank })}
+                        className="hover:bg-[#151b26] cursor-pointer transition-colors"
+                      >
+                        <td
+                          className={`py-3 pl-5 pr-2 font-mono tabular-nums text-xs font-semibold ${
+                            rowRank <= 3 ? 'text-[#e8c16f]' : 'text-[#8a94a6]'
+                          }`}
+                        >
+                          #{rowRank}
+                        </td>
+                        <td className="py-3 px-3 min-w-0">
+                          <span className="font-display font-semibold text-[#eef1f6]">
+                            {p.name}
+                          </span>
+                          {p.tag && (
+                            <span className="ml-1.5 font-mono text-xs text-[#8a94a6]">
+                              [{p.tag}]
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-2">
+                          <TierMark tier={p.tier} />
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right font-mono tabular-nums font-semibold ${
+                            p.tier === 'S' ? 'text-[#e8c16f]' : 'text-[#eef1f6]'
+                          }`}
+                        >
+                          {p.rating}
+                        </td>
+                        {showNextColumn && (
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-[#8a94a6] whitespace-nowrap hidden md:table-cell">
+                            {showNextText
+                              ? `${Math.round(p.next_tier_points!)} pts to ${p.next_tier}`
+                              : ''}
+                          </td>
+                        )}
+                        <td className="py-3 px-3 text-xs text-[#8a94a6] hidden lg:table-cell">
+                          {p.archetype ?? '-'}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-[#8a94a6] whitespace-nowrap">
+                          {p.wins !== undefined || p.losses !== undefined
+                            ? `${p.wins ?? 0}-${p.losses ?? 0}`
+                            : '-'}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-xs text-[#8a94a6]">
+                          {p.win_rate !== undefined ? `${p.win_rate}%` : '-'}
+                        </td>
+                        <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums text-xs text-[#60a5fa] hidden md:table-cell">
+                          {kdText}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );
