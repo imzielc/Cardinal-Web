@@ -6,7 +6,7 @@ import {
 } from '../api/cardinal';
 import type { HealthResponse, ServerStatus, TierPlayer, WhoAmI } from '../types/cardinal';
 
-export const CARDINAL_API_URL = 'https://api.thecardinal.dpdns.org';
+export const CARDINAL_API_URL = 'https://api.thecardinal.in';
 
 const BEARER_STORAGE_KEY = 'cardinal.bearer_token';
 
