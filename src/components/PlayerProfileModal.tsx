@@ -95,6 +95,8 @@ export function PlayerProfileModal() {
           : String(tier.kills)
         : undefined;
 
+  const lastAppearance = profile?.last_appearance ?? tier?.last_played;
+
   return (
     <div
       onClick={closePlayerProfile}
@@ -178,6 +180,11 @@ export function PlayerProfileModal() {
                       </>
                     )}
                   </div>
+                  {lastAppearance && (
+                    <p className="mt-1 text-xs text-[#8a94a6] tabular-nums">
+                      Last appearance: <span className="font-mono text-[#eef1f6]">{lastAppearance}</span>
+                    </p>
+                  )}
                 </div>
 
                 {tier && (

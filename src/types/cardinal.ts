@@ -354,6 +354,7 @@ export interface PlayerProfile {
   name: string;
   tag?: string;
   tier_season?: string | null;
+  last_appearance?: string;
   tier: TierPlayer | null;
   tournaments: PlayerTournamentHistory[];
   raw: Record<string, unknown>;

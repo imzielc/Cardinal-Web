@@ -83,7 +83,7 @@ export function ServerView() {
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 space-y-1.5">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-2 text-xs font-semibold">
                 <span
                   aria-hidden="true"
                   className={`h-2 w-2 rounded-full ${
@@ -94,7 +94,7 @@ export function ServerView() {
                   {status?.online ? 'Online' : 'Offline'}
                 </span>
               </div>
-              <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal truncate leading-tight inline-block max-w-full">
+              <h1 className="block w-fit max-w-full font-display text-2xl sm:text-[28px] font-bold tracking-tight text-cardinal truncate leading-tight">
                 {status?.party_name || 'Cardinal'}
               </h1>
               <p className="text-xs text-[#8a94a6]">{mapModeLabel}</p>

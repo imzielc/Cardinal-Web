@@ -574,7 +574,15 @@ function normalizeTierPlayer(rawInput: unknown, index?: number): TierPlayer {
     calibrated: typeof raw.calibrated === 'boolean' ? raw.calibrated : tier !== 'U',
     decay_days: asOptNum(raw.decay_days ?? raw.inactive_days),
     in_hysteresis: Boolean(raw.in_hysteresis ?? raw.demotion_shield),
-    last_played: formatTimestamp(raw.last_played ?? raw.last_played_at ?? raw.updated_at ?? raw.last_seen),
+    last_played: formatTimestamp(
+      raw.last_appearance ??
+        raw.last_played ??
+        raw.last_played_at ??
+        raw.last_seen ??
+        raw.last_seen_at ??
+        raw.last_match_at ??
+        raw.updated_at
+    ),
     raw,
   };
 }
@@ -1570,11 +1578,23 @@ export class CardinalClient {
       };
     });
 
+    const lastAppearance = formatTimestamp(
+      raw.last_appearance ??
+        raw.last_seen ??
+        raw.last_seen_at ??
+        raw.last_played ??
+        raw.last_played_at ??
+        raw.last_match_at ??
+        raw.updated_at ??
+        tierObj?.last_played
+    );
+
     return {
       account_id: asStr(raw.account_id, cleanId),
       name: asStr(raw.name ?? tierObj?.name, cleanId),
       tag: asOptStr(raw.tag ?? tierObj?.tag),
       tier_season: asOptStr(raw.tier_season) ?? null,
+      last_appearance: lastAppearance,
       tier: tierObj,
       tournaments,
       raw,
