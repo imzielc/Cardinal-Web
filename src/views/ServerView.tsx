@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Trophy } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
+import { ServerJoinBar } from '../components/ServerJoinBar';
 import { CardGridSkeleton, EmptyState, ErrorState, TierMark } from '../components/StateBlocks';
 import type { ServerStatus, TierGrade } from '../types/cardinal';
 
@@ -176,6 +177,8 @@ export function ServerView() {
               <span className="font-semibold text-[#eef1f6] truncate">{status.active_match}</span>
             </div>
           )}
+
+          <ServerJoinBar />
         </div>
       )}
 

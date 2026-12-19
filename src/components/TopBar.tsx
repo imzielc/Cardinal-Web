@@ -1,8 +1,8 @@
-import { Award, BarChart3, Server, Shield, Trophy, Users } from 'lucide-react';
+import { Award, BarChart3, Home, Server, Shield, Trophy, Users } from 'lucide-react';
 import { useCardinal } from '../context/CardinalContext';
 import { CardinalLogo, DiscordAvatar } from './CardinalEmblem';
 
-export type NavSection = 'tournaments' | 'tiers' | 'hall-of-fame' | 'server' | 'my-team' | 'admin';
+export type NavSection = 'home' | 'tournaments' | 'tiers' | 'hall-of-fame' | 'server' | 'my-team' | 'admin';
 
 export function TopBar({
   active,
@@ -17,6 +17,7 @@ export function TopBar({
   const isAdmin = Boolean(isLoggedIn && user?.is_admin);
 
   const navItems: Array<{ id: NavSection; label: string }> = [
+    { id: 'home', label: 'Home' },
     { id: 'tournaments', label: 'Tournaments' },
     { id: 'tiers', label: 'Tiers' },
     { id: 'hall-of-fame', label: 'Hall of Fame' },
@@ -34,7 +35,7 @@ export function TopBar({
       <div className="mx-auto flex h-13 md:h-14 max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
         <button
           type="button"
-          onClick={() => onNavigate('tournaments')}
+          onClick={() => onNavigate('home')}
           className="inline-flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
         >
           <CardinalLogo size="sm" />
@@ -125,24 +126,28 @@ export function MobileTabBar({
   const { user, serverStatus } = useCardinal();
   const isLoggedIn = Boolean(user?.logged_in);
 
-  const items: Array<{ id: NavSection; label: string; icon: typeof Trophy }> = [
-    { id: 'tournaments', label: 'Events', icon: Trophy },
-    { id: 'tiers', label: 'Tiers', icon: BarChart3 },
-    { id: 'hall-of-fame', label: 'Archive', icon: Award },
-    { id: 'server', label: 'Server', icon: Server },
-    ...(isLoggedIn ? [{ id: 'my-team' as const, label: 'Team', icon: Users }] : []),
-  ];
+  const items: Array<{ id: NavSection; label: string; icon: typeof Trophy }> = isLoggedIn
+    ? [
+        { id: 'home', label: 'Home', icon: Home },
+        { id: 'tournaments', label: 'Events', icon: Trophy },
+        { id: 'tiers', label: 'Tiers', icon: BarChart3 },
+        { id: 'server', label: 'Server', icon: Server },
+        { id: 'my-team', label: 'Team', icon: Users },
+      ]
+    : [
+        { id: 'home', label: 'Home', icon: Home },
+        { id: 'tournaments', label: 'Events', icon: Trophy },
+        { id: 'tiers', label: 'Tiers', icon: BarChart3 },
+        { id: 'hall-of-fame', label: 'Archive', icon: Award },
+        { id: 'server', label: 'Server', icon: Server },
+      ];
 
   return (
     <nav
       aria-label="Mobile navigation"
       className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1f2636] bg-[#080a0f]/95 pb-safe"
     >
-      <div
-        className={`grid h-14 items-stretch ${
-          items.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
-        }`}
-      >
+      <div className="grid grid-cols-5 h-14 items-stretch">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;

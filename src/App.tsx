@@ -5,6 +5,9 @@ import { TableSkeleton } from './components/StateBlocks';
 import { MobileTabBar, type NavSection, TopBar } from './components/TopBar';
 import { CardinalProvider, useCardinal } from './context/CardinalContext';
 
+const HomeView = lazy(() =>
+  import('./views/HomeView').then((m) => ({ default: m.HomeView }))
+);
 const TournamentsView = lazy(() =>
   import('./views/TournamentsView').then((m) => ({ default: m.TournamentsView }))
 );
@@ -25,6 +28,7 @@ const AdminView = lazy(() =>
 );
 
 const VALID_SECTIONS: NavSection[] = [
+  'home',
   'tournaments',
   'tiers',
   'hall-of-fame',
@@ -34,13 +38,18 @@ const VALID_SECTIONS: NavSection[] = [
 ];
 
 function readUrlState(): { tab: NavSection; season?: string } {
-  if (typeof window === 'undefined') return { tab: 'tournaments' };
+  if (typeof window === 'undefined') return { tab: 'home' };
   const params = new URLSearchParams(window.location.search);
   const rawTab = params.get('tab') as NavSection | null;
-  const tab = rawTab && VALID_SECTIONS.includes(rawTab) ? rawTab : 'tournaments';
   const rawSeason = params.get('season');
   const season =
     rawSeason && rawSeason !== 'seasons' && rawSeason !== 'active' ? rawSeason : undefined;
+  const tab =
+    rawTab && VALID_SECTIONS.includes(rawTab)
+      ? rawTab
+      : season
+        ? 'tournaments'
+        : 'home';
   return { tab, season };
 }
 
@@ -73,17 +82,21 @@ function CardinalShell() {
 
   useEffect(() => {
     if (section === 'admin' && !authLoading && !isAdmin) {
-      setSection('tournaments');
+      setSection('home');
     }
     if (section === 'my-team' && !authLoading && !isLoggedIn) {
-      setSection('tournaments');
+      setSection('home');
     }
   }, [section, authLoading, isAdmin, isLoggedIn]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    url.searchParams.set('tab', section);
+    if (section === 'home') {
+      url.searchParams.delete('tab');
+    } else {
+      url.searchParams.set('tab', section);
+    }
     if (section === 'tournaments' && selectedSeasonFromArchive) {
       url.searchParams.set('season', selectedSeasonFromArchive);
     } else if (section !== 'tournaments') {
@@ -120,6 +133,15 @@ function CardinalShell() {
         )}
 
         <Suspense fallback={<TableSkeleton rows={6} cols={5} />}>
+          {section === 'home' && (
+            <HomeView
+              onOpenTournaments={() => navigateTo('tournaments')}
+              onOpenSeason={handleOpenSeason}
+              onOpenTiers={() => navigateTo('tiers')}
+              onOpenArchive={() => navigateTo('hall-of-fame')}
+              onOpenServer={() => navigateTo('server')}
+            />
+          )}
           {section === 'tournaments' && (
             <TournamentsView
               initialSeasonId={selectedSeasonFromArchive}
@@ -138,6 +160,9 @@ function CardinalShell() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8a94a6]">
           <span className="font-display font-semibold text-[#eef1f6]">Cardinal</span>
           <div className="flex flex-wrap items-center gap-5">
+            <button type="button" onClick={() => navigateTo('home')} className="hover:text-[#eef1f6] cursor-pointer">
+              Home
+            </button>
             <button type="button" onClick={() => navigateTo('tournaments')} className="hover:text-[#eef1f6] cursor-pointer">
               Tournaments
             </button>
