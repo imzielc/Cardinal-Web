@@ -736,66 +736,111 @@ export function TournamentsView({
               )}
 
               {/* GROUP STAGE */}
-              {activeTab === 'group-stage' && (
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                  {groups.map((group) => (
-                    <div key={group.name} className="cardinal-surface specular-edge rounded-xl overflow-hidden flex flex-col">
-                      <div className="border-b border-silver-300/12 px-5 py-4 flex items-center justify-between">
-                        <h2 className="font-display text-base font-semibold text-silver-100">
-                          {group.name}
-                        </h2>
-                        <span className="text-xs text-silver-400 font-mono tabular-nums">
-                          {group.rows.length} teams
-                        </span>
+              {activeTab === 'group-stage' && (() => {
+                const advanceCount = groups.find(
+                  (g) => (g.winning_teams_per_group ?? 0) > 0
+                )?.winning_teams_per_group;
+
+                return (
+                  <div className="space-y-4">
+                    {advanceCount && advanceCount > 0 && (
+                      <div className="flex items-center gap-2 text-xs text-silver-300 px-1">
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-1 rounded-full bg-emerald-400 shrink-0"
+                        />
+                        <span>Top {advanceCount} advance to knockout stage</span>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-silver-300/10 text-xs font-medium text-silver-400">
-                              <th className="py-2.5 pl-5 pr-2 w-10">Rank</th>
-                              <th className="py-2.5 px-2">Team</th>
-                              <th className="py-2.5 px-2 text-right">Played</th>
-                              <th className="py-2.5 px-2 text-right">W</th>
-                              <th className="py-2.5 px-2 text-right">L</th>
-                              <th className="py-2.5 px-2 text-right">Pts</th>
-                              <th className="py-2.5 pl-2 pr-5 text-right">Diff</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-silver-300/10 text-sm">
-                            {group.rows.map((row) => (
-                              <tr key={`${group.name}-${row.team_name}-${row.rank}`} className="hover:bg-navy-850/70">
-                                <td className="py-3 pl-5 pr-2 font-mono tabular-nums text-xs text-silver-400">
-                                  #{row.rank}
-                                </td>
-                                <td className="py-3 px-2 font-medium text-silver-100">
-                                  <button
-                                    type="button"
-                                    onClick={() => openTeamDetail(row.team_id || row.team_name)}
-                                    className="hover:text-cobalt-400 transition-colors cursor-pointer text-left"
-                                  >
-                                    {row.team_name}
-                                  </button>
-                                </td>
-                                <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-300">
-                                  {row.played}
-                                </td>
-                                <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-100">
-                                  {row.wins}
-                                </td>
-                                <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-400">
-                                  {row.losses}
-                                </td>
-                                <td className="py-3 px-2 text-right font-mono tabular-nums font-semibold text-cobalt-400">
-                                  {row.points}
-                                </td>
-                                <td className="py-3 pl-2 pr-5 text-right font-mono tabular-nums text-silver-300">
-                                  {row.diff !== undefined ? (row.diff > 0 ? `+${row.diff}` : row.diff) : '-'}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                      {groups.map((group) => {
+                        const cutoff = group.winning_teams_per_group ?? advanceCount;
+                        return (
+                          <div key={group.name} className="cardinal-surface specular-edge rounded-xl overflow-hidden flex flex-col">
+                            <div className="border-b border-silver-300/12 px-5 py-4 flex items-center justify-between">
+                              <h2 className="font-display text-base font-semibold text-silver-100">
+                                {group.name}
+                              </h2>
+                              <span className="text-xs text-silver-400 font-mono tabular-nums">
+                                {group.rows.length} teams
+                              </span>
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse">
+                                <thead>
+                                  <tr className="border-b border-silver-300/10 text-xs font-medium text-silver-400">
+                                    <th className="py-2.5 pl-5 pr-2 w-10">Rank</th>
+                                    <th className="py-2.5 px-2">Team</th>
+                                    <th className="py-2.5 px-2 text-right">Played</th>
+                                    <th className="py-2.5 px-2 text-right">W</th>
+                                    <th className="py-2.5 px-2 text-right">L</th>
+                                    <th className="py-2.5 px-2 text-right">Pts</th>
+                                    <th className="py-2.5 pl-2 pr-5 text-right">Diff</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-silver-300/10 text-sm">
+                                  {group.rows.map((row, rowIdx) => {
+                                    const advances = Boolean(
+                                      row.qualified ?? (cutoff && cutoff > 0 && row.rank <= cutoff)
+                                    );
+                                    const nextRow = group.rows[rowIdx + 1];
+                                    const nextAdvances = nextRow
+                                      ? Boolean(
+                                          nextRow.qualified ??
+                                            (cutoff && cutoff > 0 && nextRow.rank <= cutoff)
+                                        )
+                                      : false;
+                                    const isCutoffRow = advances && nextRow && !nextAdvances;
+
+                                    return (
+                                      <tr
+                                        key={`${group.name}-${row.team_name}-${row.rank}`}
+                                        className={`transition-colors ${
+                                          advances
+                                            ? 'bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11]'
+                                            : 'hover:bg-navy-850/70'
+                                        } ${isCutoffRow ? 'border-b border-emerald-400/25' : ''}`}
+                                      >
+                                        <td
+                                          className={`py-3 pl-4 pr-2 font-mono tabular-nums text-xs border-l-2 ${
+                                            advances
+                                              ? 'border-emerald-400 text-emerald-300 font-semibold'
+                                              : 'border-transparent text-silver-400'
+                                          }`}
+                                        >
+                                          #{row.rank}
+                                        </td>
+                                        <td className="py-3 px-2 font-medium text-silver-100">
+                                          <button
+                                            type="button"
+                                            onClick={() => openTeamDetail(row.team_id || row.team_name)}
+                                            className="hover:text-cobalt-400 transition-colors cursor-pointer text-left"
+                                          >
+                                            {row.team_name}
+                                          </button>
+                                        </td>
+                                        <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-300">
+                                          {row.played}
+                                        </td>
+                                        <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-100">
+                                          {row.wins}
+                                        </td>
+                                        <td className="py-3 px-2 text-right font-mono tabular-nums text-silver-400">
+                                          {row.losses}
+                                        </td>
+                                        <td className="py-3 px-2 text-right font-mono tabular-nums font-semibold text-cobalt-400">
+                                          {row.points}
+                                        </td>
+                                        <td className="py-3 pl-2 pr-5 text-right font-mono tabular-nums text-silver-300">
+                                          {row.diff !== undefined ? (row.diff > 0 ? `+${row.diff}` : row.diff) : '-'}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
 
                       {group.rounds && group.rounds.length > 0 && (
                         <div className="border-t border-silver-300/12 bg-navy-950/35 px-5 py-4 space-y-4">
@@ -845,10 +890,13 @@ export function TournamentsView({
                           ))}
                         </div>
                       )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
 
               {/* TEAMS */}
               {activeTab === 'teams' && (

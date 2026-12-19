@@ -703,16 +703,19 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
 
 function parseGroupStagePayload(payload: unknown): GroupTable[] {
   if (!payload || typeof payload !== 'object') return [];
+  const obj = asObj(payload);
+  const winningTeamsPerGroup = asOptNum(obj.winning_teams_per_group);
   const tables: GroupTable[] = [];
 
-  const parseRows = (rowsRaw: unknown[]) =>
+  const parseRows = (rowsRaw: unknown[], advanceLimit?: number) =>
     rowsRaw.map((row, idx) => {
       const r = asObj(row);
       const wins = asNum(r.wins ?? r.w, 0);
       const losses = asNum(r.losses ?? r.l, 0);
       const draws = asOptNum(r.draws ?? r.d);
+      const rank = asOptNum(r.rank ?? r.position ?? r.pos) ?? idx + 1;
       return {
-        rank: asOptNum(r.rank ?? r.position ?? r.pos) ?? idx + 1,
+        rank,
         team_id: asOptStr(r.team_id ?? r.id),
         team_name: asStr(r.team_name ?? r.team ?? r.name, 'Team'),
         played: asOptNum(r.played ?? r.matches ?? r.mp) ?? wins + losses + (draws ?? 0),
@@ -723,7 +726,12 @@ function parseGroupStagePayload(payload: unknown): GroupTable[] {
         score_against: asOptNum(r.score_against ?? r.sa),
         diff: asOptNum(r.diff ?? r.score_diff ?? r.pd),
         points: asNum(r.points ?? r.pts ?? wins * 3, 0),
-        qualified: typeof r.qualified === 'boolean' ? r.qualified : undefined,
+        qualified:
+          typeof r.qualified === 'boolean'
+            ? r.qualified
+            : advanceLimit && advanceLimit > 0
+              ? rank <= advanceLimit
+              : undefined,
       };
     });
 
@@ -777,31 +785,39 @@ function parseGroupStagePayload(payload: unknown): GroupTable[] {
       for (let i = 0; i < groupsArr.length; i++) {
         const g = asObj(groupsArr[i]);
         const gId = asStr(g.id ?? g.group, `group_${i + 1}`);
+        const groupAdvance = asOptNum(g.winning_teams_per_group) ?? winningTeamsPerGroup;
         const rowsRaw = pickArray(g, ['standings_sorted', 'standings', 'rows', 'teams']);
         tables.push({
           id: gId,
           name: formatGroupLabel(asStr(g.name ?? g.group ?? g.id, gId)),
-          rows: parseRows(rowsRaw),
+          rows: parseRows(rowsRaw, groupAdvance),
           rounds: g.rounds ? parseGroupRounds(g.rounds, gId) : undefined,
+          winning_teams_per_group: groupAdvance,
         });
       }
     } else {
       tables.push({
         id: 'standings',
         name: 'Group Standings',
-        rows: parseRows(groupsArr),
+        rows: parseRows(groupsArr, winningTeamsPerGroup),
+        winning_teams_per_group: winningTeamsPerGroup,
       });
     }
     return tables;
   }
 
-  const obj = asObj(payload);
   const groupsObj = asObj(obj.groups ?? obj);
   for (const [key, val] of Object.entries(groupsObj)) {
     if (Array.isArray(val)) {
-      tables.push({ id: key, name: formatGroupLabel(key), rows: parseRows(val) });
+      tables.push({
+        id: key,
+        name: formatGroupLabel(key),
+        rows: parseRows(val, winningTeamsPerGroup),
+        winning_teams_per_group: winningTeamsPerGroup,
+      });
     } else if (val && typeof val === 'object') {
       const gObj = asObj(val);
+      const groupAdvance = asOptNum(gObj.winning_teams_per_group) ?? winningTeamsPerGroup;
       const inner = Array.isArray(gObj.standings_sorted)
         ? gObj.standings_sorted
         : pickArray(gObj, ['standings', 'rows', 'teams']);
@@ -810,8 +826,9 @@ function parseGroupStagePayload(payload: unknown): GroupTable[] {
         tables.push({
           id: key,
           name: formatGroupLabel(asStr(gObj.name, key)),
-          rows: parseRows(inner),
+          rows: parseRows(inner, groupAdvance),
           rounds,
+          winning_teams_per_group: groupAdvance,
         });
       }
     }

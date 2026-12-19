@@ -207,6 +207,7 @@ export interface GroupTable {
   name: string;
   rows: GroupStandingRow[];
   rounds?: GroupRoundMatches[];
+  winning_teams_per_group?: number;
 }
 
 export interface PlacementEntry {
