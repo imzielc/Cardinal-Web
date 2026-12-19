@@ -51,8 +51,16 @@ export function TopBar({
             <span
               title={
                 serverStatus.online
-                  ? `Server online · ${serverStatus.ranked_players} ranked players`
-                  : 'Server offline'
+                  ? [
+                      `Online · ${serverStatus.player_count} playing`,
+                      serverStatus.map ? `Map: ${serverStatus.map}` : '',
+                      serverStatus.mode ? `Mode: ${serverStatus.mode}` : '',
+                      serverStatus.active_match ? `Match: ${serverStatus.active_match}` : '',
+                      `${serverStatus.ranked_players} ranked`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : `Server offline · ${serverStatus.ranked_players} ranked players`
               }
               className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-silver-400 border-l border-silver-300/15 pl-3 whitespace-nowrap"
             >
@@ -65,9 +73,19 @@ export function TopBar({
                 }`}
               />
               <span>{serverStatus.online ? 'Server Online' : 'Offline'}</span>
+              {serverStatus.online && serverStatus.player_count > 0 && (
+                <span className="font-mono text-silver-300">
+                  · {serverStatus.player_count} in game
+                </span>
+              )}
               {serverStatus.online && serverStatus.active_tournament && (
                 <span className="text-gold-300 font-mono">
                   · S{serverStatus.active_tournament}
+                </span>
+              )}
+              {serverStatus.online && serverStatus.map && (
+                <span className="hidden lg:inline text-silver-500">
+                  · {serverStatus.map}
                 </span>
               )}
             </span>

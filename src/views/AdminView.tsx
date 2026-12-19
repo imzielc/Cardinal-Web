@@ -240,7 +240,7 @@ export function AdminView() {
               aria-label="Target season"
               value={selectedSeasonId}
               onChange={(e) => setSelectedSeasonId(e.target.value)}
-              className="rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
+              className="h-10 rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-0 text-sm leading-normal text-silver-100 focus:border-cobalt-400"
             >
               {seasons.map((s) => {
                 const suffix =
@@ -297,7 +297,7 @@ export function AdminView() {
                 id="admin-match-select"
                 value={matchKey}
                 onChange={(e) => setMatchKey(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
+                className="mt-1.5 h-10 w-full rounded-lg border border-silver-300/15 bg-navy-950 px-3 py-0 text-sm leading-normal text-silver-100 focus:border-cobalt-400"
               >
                 <option value="">Pick a match...</option>
                 {matches.map((m) => (

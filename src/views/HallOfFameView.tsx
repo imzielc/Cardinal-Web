@@ -113,13 +113,48 @@ export function HallOfFameView({
                     </p>
                   )}
                 </div>
+
+                {(() => {
+                  const rawPlacements = Array.isArray(entry.raw.placements)
+                    ? (entry.raw.placements as Array<Record<string, unknown>>)
+                    : [];
+                  const top4 = rawPlacements
+                    .filter((p) => {
+                      const r = Number(p.rank ?? p.place ?? 0);
+                      return r >= 1 && r <= 4;
+                    })
+                    .slice(0, 4);
+                  if (top4.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {top4.map((p, pIdx) => {
+                        const rank = Number(p.rank ?? p.place ?? pIdx + 1);
+                        const team = String(p.team ?? p.team_name ?? '');
+                        if (!team) return null;
+                        return (
+                          <span
+                            key={`${rank}-${team}`}
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs ${
+                              rank === 1
+                                ? 'border-gold-400/35 bg-gold-400/10 text-gold-300'
+                                : 'border-silver-300/14 bg-navy-950/60 text-silver-300'
+                            }`}
+                          >
+                            <span className="font-mono font-semibold">#{rank}</span>
+                            <span className="truncate max-w-[140px]">{team}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="border-t border-silver-300/12 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-silver-400">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  {entry.runner_up && <span>2nd: {entry.runner_up}</span>}
+                  {entry.runner_up && <span>#2 {entry.runner_up}</span>}
                   {entry.runner_up && entry.third_place && <span aria-hidden="true">·</span>}
-                  {entry.third_place && <span>3rd: {entry.third_place}</span>}
+                  {entry.third_place && <span>#3 {entry.third_place}</span>}
                   {entry.mvp && (
                     <>
                       {(entry.runner_up || entry.third_place) && <span aria-hidden="true">·</span>}

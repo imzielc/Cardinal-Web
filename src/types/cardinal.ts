@@ -32,6 +32,11 @@ export interface ServerStatus {
   tiers_enabled: boolean;
   active_tier_season: string;
   ranked_players: number;
+  player_count: number;
+  map: string;
+  mode: string;
+  active_match: string;
+  updated_at: number;
 }
 
 export interface WhoAmI {
@@ -132,22 +137,44 @@ export interface RoundEntry {
   raw: Record<string, unknown>;
 }
 
+export interface MatchBoxScoreRow {
+  account_id?: string;
+  name: string;
+  team?: string;
+  kills: number;
+  deaths: number;
+  kos: number;
+  objectives: number;
+  clutches: number;
+  score: number;
+}
+
 export interface MatchEntry {
   key: string;
+  match_id?: string;
+  label?: string;
   round?: string;
+  round_id?: string;
   stage?: string;
+  bracket?: string;
   group?: string;
+  group_id?: string;
   match_number?: number;
   team_a: string;
   team_b: string;
   team_a_id?: string;
   team_b_id?: string;
+  team_a_source?: string | null;
+  team_b_source?: string | null;
   score_a?: number | null;
   score_b?: number | null;
   series_a?: number | null;
   series_b?: number | null;
   winner?: string | null;
   winner_idx?: number | null;
+  is_bye?: boolean;
+  mvp?: string | null;
+  box_score?: MatchBoxScoreRow[];
   status: string;
   raw_status?: string;
   scheduled_at?: string;
@@ -162,14 +189,24 @@ export interface GroupStandingRow {
   wins: number;
   losses: number;
   draws?: number;
+  score_for?: number;
+  score_against?: number;
   diff?: number;
   points: number;
   qualified?: boolean;
 }
 
+export interface GroupRoundMatches {
+  name: string;
+  number: number;
+  matches: MatchEntry[];
+}
+
 export interface GroupTable {
+  id?: string;
   name: string;
   rows: GroupStandingRow[];
+  rounds?: GroupRoundMatches[];
 }
 
 export interface PlacementEntry {

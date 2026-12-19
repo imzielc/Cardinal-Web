@@ -342,7 +342,7 @@ export function MyTeamView() {
                 setSeasonId(e.target.value);
                 void loadData(e.target.value);
               }}
-              className="rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-100 focus:border-cobalt-400"
+              className="h-10 rounded-lg border border-silver-300/20 bg-navy-900 px-3 py-0 text-sm leading-normal text-silver-100 focus:border-cobalt-400"
             >
               {seasons.map((s) => {
                 const suffix =
@@ -576,7 +576,7 @@ export function MyTeamView() {
                     aria-label="Invite role"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value as 'main' | 'bench')}
-                    className="rounded-lg border border-silver-300/15 bg-navy-900 px-3 py-2 text-sm leading-5 text-silver-200 focus:border-cobalt-400"
+                    className="h-10 rounded-lg border border-silver-300/15 bg-navy-900 px-3 py-0 text-sm leading-normal text-silver-200 focus:border-cobalt-400"
                   >
                     <option value="main">Main Roster</option>
                     <option value="bench">Bench</option>

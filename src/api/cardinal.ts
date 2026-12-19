@@ -4,6 +4,7 @@ import type {
   HallOfFameEntry,
   HealthResponse,
   LinkRequestResponse,
+  MatchBoxScoreRow,
   MatchEntry,
   MyTeamPayload,
   MyWaitlistPayload,
@@ -93,8 +94,38 @@ export function isDiscordSnowflake(value: unknown): boolean {
   return typeof value === 'string' && /^\d{15,22}$/.test(value.trim());
 }
 
-export function formatMatchLabel(matchKey: string, stage?: string, round?: string): string {
+export function formatGroupLabel(groupKey: string): string {
+  const clean = (groupKey || '').trim();
+  const match = clean.match(/^group[_\-\s]*(\d+|[a-z])$/i);
+  if (match) {
+    return `Group ${match[1].toUpperCase()}`;
+  }
+  return formatEnumLabel(clean, 'Group');
+}
+
+export function formatMatchLabel(matchKey: string, stage?: string, round?: string, explicitLabel?: string): string {
+  const label = (explicitLabel || '').trim();
+  if (label) return label;
   const cleaned = (matchKey || '').trim();
+  if (/third[_\-\s]*place/i.test(cleaned)) return '3rd Place';
+  if (/^finals$/i.test(cleaned)) return 'Final';
+  const mainStageMatch = cleaned.match(/^main-stage[:\-_](round-of-16|quarter-finals|semi-finals|finals)[:\-_](.+)$/i);
+  if (mainStageMatch) {
+    const roundSlug = mainStageMatch[1].toLowerCase();
+    const matchTail = mainStageMatch[2];
+    if (/third/i.test(matchTail)) return '3rd Place';
+    if (/^finals?$/i.test(matchTail)) return 'Final';
+    const rLabel =
+      roundSlug === 'round-of-16'
+        ? 'Round of 16'
+        : roundSlug === 'quarter-finals'
+          ? 'Quarter-Finals'
+          : roundSlug === 'semi-finals'
+            ? 'Semi-Finals'
+            : 'Final';
+    const numMatch = matchTail.match(/^m?(\d+)$/i);
+    return numMatch ? `${rLabel} · Match ${numMatch[1]}` : rLabel;
+  }
   const match = cleaned.match(/^(grand-final|winners|losers)[:\-_](\d+)[:\-_](\d+)$/i);
   if (match) {
     const bracket = match[1].toLowerCase();
@@ -110,10 +141,17 @@ export function formatMatchLabel(matchKey: string, stage?: string, round?: strin
       return `Losers R${roundNum} · Match ${matchNum}`;
     }
   }
+  const groupMatch = cleaned.match(/^(group[_\-\s]*\w+)[:\-_](round\s*\d+)[:\-_]m?(\d+)$/i);
+  if (groupMatch) {
+    const gLabel = formatGroupLabel(groupMatch[1]);
+    const rNum = groupMatch[2].replace(/[^0-9]/g, '');
+    return `${gLabel} · Round ${rNum} · Match ${groupMatch[3]}`;
+  }
   if (round && matchKey) {
     const tail = matchKey.split(/[:\-_]/).pop();
-    if (tail && /^\d+$/.test(tail)) {
-      return `${round} · Match ${tail}`;
+    if (tail && /^m?(\d+)$/i.test(tail)) {
+      const n = tail.replace(/^m/i, '');
+      return `${round} · Match ${n}`;
     }
   }
   if (round) return round;
@@ -358,6 +396,28 @@ function normalizeTeam(rawInput: unknown, fallbackId = ''): TeamSummary {
   };
 }
 
+function parseBoxScore(input: unknown): MatchBoxScoreRow[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((item) => {
+      const r = asObj(item);
+      const accountId = asOptStr(r.account_id ?? r.pb_id ?? r.id);
+      const name = asStr(r.name ?? r.player_name ?? r.display_name ?? accountId, 'Player');
+      return {
+        account_id: accountId,
+        name,
+        team: asOptStr(r.team ?? r.team_name),
+        kills: asNum(r.kills, 0),
+        deaths: asNum(r.deaths, 0),
+        kos: asNum(r.kos ?? r.ko ?? r.knockouts, 0),
+        objectives: asNum(r.objectives ?? r.goals ?? r.flags ?? r.caps, 0),
+        clutches: asNum(r.clutches, 0),
+        score: asNum(r.score ?? r.points, 0),
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
 function normalizeMatch(rawInput: unknown, fallbackKey = ''): MatchEntry {
   const raw = asObj(rawInput);
   const teamsArr = Array.isArray(raw.teams) ? raw.teams : [];
@@ -391,8 +451,8 @@ function normalizeMatch(rawInput: unknown, fallbackKey = ''): MatchEntry {
 
   const scoreA = asOptNum(raw.score_a ?? raw.score1 ?? raw.score_0 ?? scoresArr[0] ?? teamAObj.score) ?? null;
   const scoreB = asOptNum(raw.score_b ?? raw.score2 ?? raw.score_1 ?? scoresArr[1] ?? teamBObj.score) ?? null;
-  const seriesA = asOptNum(raw.series_a ?? seriesArr[0]) ?? null;
-  const seriesB = asOptNum(raw.series_b ?? seriesArr[1]) ?? null;
+  const seriesA = asOptNum(raw.series_a ?? seriesArr[0] ?? teamAObj.series) ?? null;
+  const seriesB = asOptNum(raw.series_b ?? seriesArr[1] ?? teamBObj.series) ?? null;
 
   const winnerIdx = asOptNum(raw.winner_idx ?? raw.winner_index) ?? null;
   const winnerRaw = asOptStr(raw.winner ?? raw.winner_name ?? raw.winner_id);
@@ -401,23 +461,35 @@ function normalizeMatch(rawInput: unknown, fallbackKey = ''): MatchEntry {
     (winnerIdx === 0 ? teamA : winnerIdx === 1 ? teamB : null);
 
   const rawStatusStr = asStr(raw.status ?? raw.state, winner ? 'COMPLETED' : 'SCHEDULED').trim();
+  const mvp = asOptStr(raw.mvp) ?? null;
+  const boxScore = parseBoxScore(raw.box_score);
 
   return {
     key: asStr(raw.key ?? raw.match_key ?? raw.id, fallbackKey),
-    round: asOptStr(raw.round ?? raw.round_name ?? raw.round_id),
+    match_id: asOptStr(raw.match_id),
+    label: asOptStr(raw.label),
+    round: asOptStr(raw.round ?? raw.round_name),
+    round_id: asOptStr(raw.round_id),
     stage: asOptStr(raw.stage ?? raw.bracket),
+    bracket: asOptStr(raw.bracket),
     group: asOptStr(raw.group ?? raw.group_name),
+    group_id: asOptStr(raw.group_id),
     match_number: asOptNum(raw.match_number ?? raw.number),
     team_a: teamA,
     team_b: teamB,
     team_a_id: asOptStr(raw.team_a_id ?? raw.team1_id ?? teamAObj.id ?? teamAObj.team_id),
     team_b_id: asOptStr(raw.team_b_id ?? raw.team2_id ?? teamBObj.id ?? teamBObj.team_id),
+    team_a_source: asOptStr(teamAObj.source) ?? null,
+    team_b_source: asOptStr(teamBObj.source) ?? null,
     score_a: scoreA,
     score_b: scoreB,
     series_a: seriesA,
     series_b: seriesB,
     winner,
     winner_idx: winnerIdx,
+    is_bye: Boolean(raw.is_bye),
+    mvp,
+    box_score: boxScore.length > 0 ? boxScore : undefined,
     status: formatMatchStatus(rawStatusStr, Boolean(winner)),
     raw_status: rawStatusStr.toUpperCase(),
     scheduled_at: formatTimestamp(raw.scheduled_at ?? raw.time ?? raw.played_at),
@@ -500,6 +572,15 @@ function stageSortWeight(stage?: string): number {
   return 4;
 }
 
+function formatMainStageRoundName(roundKey: string, fallbackNum?: number): string {
+  const lower = roundKey.toLowerCase();
+  if (lower === 'round-of-16' || lower === 'r16') return 'Round of 16';
+  if (lower === 'quarter-finals' || lower === 'qf') return 'Quarter-Finals';
+  if (lower === 'semi-finals' || lower === 'sf') return 'Semi-Finals';
+  if (lower === 'finals' || lower === 'final') return 'Final';
+  return fallbackNum !== undefined ? `Round ${fallbackNum}` : formatEnumLabel(roundKey, 'Round');
+}
+
 function sortRoundsChronologically(rounds: RoundEntry[]): RoundEntry[] {
   return [...rounds].sort((a, b) => {
     const wa = stageSortWeight(a.stage ?? a.name);
@@ -568,6 +649,7 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
     }
 
     const isGrandFinal = bracketKey.toLowerCase() === 'grand-final';
+    const isMainStage = bracketKey.toLowerCase() === 'main-stage';
     const bracketLabel = bracketKey
       .split('-')
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
@@ -580,9 +662,10 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
       const rObj = asObj(roundVal);
       if (!rObj.matches && rObj.number === undefined) continue;
       const roundNumber = asOptNum(rObj.number) ?? asOptNum(roundKey);
-      const roundName =
-        isGrandFinal && roundEntries.length === 1
-          ? 'Grand Final'
+      const roundName = isGrandFinal && roundEntries.length === 1
+        ? 'Grand Final'
+        : isMainStage
+          ? asStr(rObj.name, formatMainStageRoundName(roundKey, roundNumber))
           : `${bracketLabel} · Round ${asStr(rObj.number ?? roundKey)}`;
       const matchesObj = asObj(rObj.matches);
       const parsedMatches = Array.isArray(rObj.matches)
@@ -590,12 +673,15 @@ function parseRoundsPayload(payload: unknown): RoundEntry[] {
             const nm = normalizeMatch(m, `${bracketKey}:${roundKey}:${idx + 1}`);
             if (!nm.round) nm.round = roundName;
             if (!nm.stage) nm.stage = bracketKey;
+            if (!nm.round_id) nm.round_id = roundKey;
             return nm;
           })
         : Object.entries(matchesObj).map(([mk, mv]) => {
             const nm = normalizeMatch(mv, `${bracketKey}:${roundKey}:${mk}`);
             if (!nm.round) nm.round = roundName;
             if (!nm.stage) nm.stage = bracketKey;
+            if (!nm.round_id) nm.round_id = roundKey;
+            if (!nm.match_id) nm.match_id = mk;
             return nm;
           });
 
@@ -633,26 +719,75 @@ function parseGroupStagePayload(payload: unknown): GroupTable[] {
         wins,
         losses,
         draws,
+        score_for: asOptNum(r.score_for ?? r.sf),
+        score_against: asOptNum(r.score_against ?? r.sa),
         diff: asOptNum(r.diff ?? r.score_diff ?? r.pd),
         points: asNum(r.points ?? r.pts ?? wins * 3, 0),
         qualified: typeof r.qualified === 'boolean' ? r.qualified : undefined,
       };
     });
 
+  const parseGroupRounds = (roundsVal: unknown, groupKey: string) => {
+    const rObj = asObj(roundsVal);
+    const out: Array<{ name: string; number: number; matches: MatchEntry[] }> = [];
+    for (const [roundKey, roundVal] of Object.entries(rObj)) {
+      if (!roundVal || typeof roundVal !== 'object' || Array.isArray(roundVal)) continue;
+      const rv = asObj(roundVal);
+      const matchesVal = rv.matches ?? rv;
+      const numMatch = roundKey.match(/(\d+)/);
+      const roundNum = asOptNum(rv.number) ?? (numMatch ? Number(numMatch[1]) : out.length + 1);
+      const roundName = `Round ${roundNum}`;
+      const matchList: MatchEntry[] = [];
+      if (Array.isArray(matchesVal)) {
+        matchesVal.forEach((mv, idx) => {
+          const nm = normalizeMatch(mv, `${groupKey}:${roundKey}:m${idx + 1}`);
+          nm.round = `${formatGroupLabel(groupKey)} · ${roundName}`;
+          nm.stage = 'group-stage';
+          nm.group = formatGroupLabel(groupKey);
+          if (!nm.label) nm.label = `${formatGroupLabel(groupKey)} · ${roundName}`;
+          matchList.push(nm);
+        });
+      } else {
+        for (const [mk, mv] of Object.entries(asObj(matchesVal))) {
+          if (!mv || typeof mv !== 'object') continue;
+          const nm = normalizeMatch(mv, `${groupKey}:${roundKey}:${mk}`);
+          nm.round = `${formatGroupLabel(groupKey)} · ${roundName}`;
+          nm.stage = 'group-stage';
+          nm.group = formatGroupLabel(groupKey);
+          if (!nm.label) nm.label = `${formatGroupLabel(groupKey)} · ${roundName}`;
+          matchList.push(nm);
+        }
+      }
+      if (matchList.length > 0) {
+        out.push({ name: roundName, number: roundNum, matches: matchList });
+      }
+    }
+    return out.sort((a, b) => a.number - b.number);
+  };
+
   const groupsArr = pickArray(payload, ['groups', 'tables', 'standings']);
   if (groupsArr.length > 0) {
     const first = asObj(groupsArr[0]);
-    if (Array.isArray(first.standings) || Array.isArray(first.rows) || Array.isArray(first.teams)) {
+    if (
+      Array.isArray(first.standings_sorted) ||
+      Array.isArray(first.standings) ||
+      Array.isArray(first.rows) ||
+      Array.isArray(first.teams)
+    ) {
       for (let i = 0; i < groupsArr.length; i++) {
         const g = asObj(groupsArr[i]);
-        const rowsRaw = pickArray(g, ['standings', 'rows', 'teams']);
+        const gId = asStr(g.id ?? g.group, `group_${i + 1}`);
+        const rowsRaw = pickArray(g, ['standings_sorted', 'standings', 'rows', 'teams']);
         tables.push({
-          name: asStr(g.name ?? g.group ?? g.id, `Group ${String.fromCharCode(65 + i)}`),
+          id: gId,
+          name: formatGroupLabel(asStr(g.name ?? g.group ?? g.id, gId)),
           rows: parseRows(rowsRaw),
+          rounds: g.rounds ? parseGroupRounds(g.rounds, gId) : undefined,
         });
       }
     } else {
       tables.push({
+        id: 'standings',
         name: 'Group Standings',
         rows: parseRows(groupsArr),
       });
@@ -664,15 +799,24 @@ function parseGroupStagePayload(payload: unknown): GroupTable[] {
   const groupsObj = asObj(obj.groups ?? obj);
   for (const [key, val] of Object.entries(groupsObj)) {
     if (Array.isArray(val)) {
-      tables.push({ name: key, rows: parseRows(val) });
+      tables.push({ id: key, name: formatGroupLabel(key), rows: parseRows(val) });
     } else if (val && typeof val === 'object') {
-      const inner = pickArray(val, ['standings', 'rows', 'teams']);
-      if (inner.length > 0) {
-        tables.push({ name: asStr(asObj(val).name, key), rows: parseRows(inner) });
+      const gObj = asObj(val);
+      const inner = Array.isArray(gObj.standings_sorted)
+        ? gObj.standings_sorted
+        : pickArray(gObj, ['standings', 'rows', 'teams']);
+      const rounds = gObj.rounds ? parseGroupRounds(gObj.rounds, key) : undefined;
+      if (inner.length > 0 || (rounds && rounds.length > 0)) {
+        tables.push({
+          id: key,
+          name: formatGroupLabel(asStr(gObj.name, key)),
+          rows: parseRows(inner),
+          rounds,
+        });
       }
     }
   }
-  return tables;
+  return tables.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
 function parsePlacementsPayload(payload: unknown): PlacementEntry[] {
@@ -862,11 +1006,16 @@ export class CardinalClient {
   async getServerStatus(): Promise<ServerStatus> {
     const raw = asObj(await this.request<unknown>('/v1/server/status'));
     return {
-      online: Boolean(raw.online ?? true),
+      online: Boolean(raw.online ?? false),
       active_tournament: asStr(raw.active_tournament, ''),
       tiers_enabled: Boolean(raw.tiers_enabled ?? true),
       active_tier_season: asStr(raw.active_tier_season, ''),
       ranked_players: asNum(raw.ranked_players, 0),
+      player_count: asNum(raw.player_count, 0),
+      map: asStr(raw.map, ''),
+      mode: asStr(raw.mode, ''),
+      active_match: asStr(raw.active_match, ''),
+      updated_at: asNum(raw.updated_at, 0),
     };
   }
 
